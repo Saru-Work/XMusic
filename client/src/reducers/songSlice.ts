@@ -14,6 +14,8 @@ export interface PlayerState {
   isPlaying: boolean;
   shuffle: boolean;
   repeat: RepeatMode;
+  /** Keep playing similar songs when the queue runs out */
+  autoplay: boolean;
   /** Recently played songs, newest first */
   history: SongType[];
 }
@@ -82,23 +84,27 @@ export function savePlayerSession(state: PlayerState) {
 
 const PREFS_KEY = "xmusic:player";
 
-function storedPrefs(): Pick<PlayerState, "shuffle" | "repeat"> {
+type Prefs = Pick<PlayerState, "shuffle" | "repeat" | "autoplay">;
+
+function storedPrefs(): Prefs {
   try {
     const prefs = JSON.parse(localStorage.getItem(PREFS_KEY) ?? "{}");
     return {
       shuffle: prefs.shuffle === true,
       repeat: ["off", "all", "one"].includes(prefs.repeat) ? prefs.repeat : "off",
+      // On unless turned off
+      autoplay: prefs.autoplay !== false,
     };
   } catch {
-    return { shuffle: false, repeat: "off" };
+    return { shuffle: false, repeat: "off", autoplay: true };
   }
 }
 
-export function savePlayerPrefs(state: Pick<PlayerState, "shuffle" | "repeat">) {
+export function savePlayerPrefs(state: Prefs) {
   try {
     localStorage.setItem(
       PREFS_KEY,
-      JSON.stringify({ shuffle: state.shuffle, repeat: state.repeat }),
+      JSON.stringify({ shuffle: state.shuffle, repeat: state.repeat, autoplay: state.autoplay }),
     );
   } catch {
     // Storage unavailable (private mode): the preference just won't persist
@@ -264,6 +270,23 @@ const songSlice = createSlice({
       state.queue = state.queue.slice(0, state.index + 1);
       state.source = state.source.filter((s) => !upcoming.has(s._id));
     },
+    toggleAutoplay(state) {
+      state.autoplay = !state.autoplay;
+      // Turning it off takes back the songs it added
+      if (!state.autoplay) {
+        state.queue = state.queue.filter((s, i) => !s.autoplay || i <= state.index);
+        state.source = state.source.filter((s) => !s.autoplay || s._id === state.song?._id);
+      }
+    },
+    /** Songs from song radio, after everything else in the queue */
+    addAutoplay(state, action: PayloadAction<SongType[]>) {
+      const known = new Set(state.queue.map((s) => s._id));
+      const songs = action.payload
+        .filter((s) => !known.has(s._id))
+        .map((s) => ({ ...s, autoplay: true }));
+      state.queue.push(...songs);
+      state.source.push(...songs);
+    },
     clearHistory(state) {
       state.history = [];
     },
@@ -289,5 +312,7 @@ export const {
   clearUpcoming,
   clearHistory,
   removeSong,
+  toggleAutoplay,
+  addAutoplay,
 } = songSlice.actions;
 export default songSlice.reducer;
