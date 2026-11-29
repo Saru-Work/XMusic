@@ -72,4 +72,58 @@ function pickRadio(candidates, { exclude = new Set(), limit = RADIO_SIZE, random
   return picked;
 }
 
+const populateArtist = { path: "artist", select: "title isActive" };
+const playerSongs = (songs) => songs.filter(playable).map(toPlayerSong);
+
+/**
+ * The Song documents behind the seeds: library songs by id, YouTube videos by
+ * the copy saved when someone liked them or put them in a playlist.
+ */
+async function seedDocuments(seeds) {
+  const ids = seeds.map((s) => String(s._id)).filter((id) => mongoose.isValidObjectId(id));
+  const videoIds = seeds.map((s) => s.youtubeId).filter(Boolean);
+  return Song.find({
+    $or: [{ _id: { $in: ids } }, { source: "youtube", youtubeId: { $in: videoIds }, artist: { $exists: false } }],
+  });
+}
+
+/** Other songs by the seeds' artists, and more so from the same album */
+async function sameArtist(docs) {
+  const artists = [...new Set(docs.map((d) => d.artist && String(d.artist)).filter(Boolean))];
+  if (!artists.length) return [];
+  const albums = new Set(docs.map((d) => d.album && String(d.album)).filter(Boolean));
+  const songs = await Song.find({ artist: { $in: artists } }).limit(200).populate(populateArtist);
+  return songs.filter(playable).map((s) => ({
+    song: toPlayerSong(s),
+    score: WEIGHTS.sameArtist + (s.album && albums.has(String(s.album)) ? WEIGHTS.sameAlbum : 0),
+  }));
+}
+
+/** Songs people put in the same playlists as the seeds */
+async function samePlaylists(docs) {
+  if (!docs.length) return [];
+  const playlists = await Playlist.find({ songs: { $in: docs.map((d) => d._id) } })
+    .limit(50)
+    .populate({ path: "songs", populate: populateArtist });
+  return playlists.flatMap((p) => playerSongs(p.songs).map((song) => ({ song, score: WEIGHTS.samePlaylist })));
+}
+
+/** Other liked songs of people who liked the seeds */
+async function likedTogether(docs) {
+  if (!docs.length) return [];
+  const users = await User.find({ likedSongs: { $in: docs.map((d) => d._id) } })
+    .select("likedSongs")
+    .limit(50)
+    .populate({ path: "likedSongs", populate: populateArtist });
+  return users.flatMap((u) => playerSongs(u.likedSongs).map((song) => ({ song, score: WEIGHTS.likedTogether })));
+}
+
+/** Saved YouTube videos from the seeds' channels */
+async function sameChannel(seeds) {
+  const channels = [...new Set(seeds.map((s) => s.channel).filter(Boolean))];
+  if (!channels.length) return [];
+  const songs = await Song.find({ source: "youtube", channel: { $in: channels }, artist: { $exists: false } }).limit(100);
+  return songs.map((s) => ({ song: toPlayerSong(s), score: WEIGHTS.sameChannel }));
+}
+
 module.exports = { pickRadio, keyOf, channelArtist, WEIGHTS, RADIO_SIZE };
