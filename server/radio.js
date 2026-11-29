@@ -126,4 +126,37 @@ async function sameChannel(seeds) {
   return songs.map((s) => ({ song: toPlayerSong(s), score: WEIGHTS.sameChannel }));
 }
 
+/**
+ * Songs the listener played (and didn't skip) soon after playing a seed
+ * before: their own sense of what goes together.
+ */
+async function playedAfter(userId, seeds) {
+  if (!userId) return [];
+  const seedPlays = await Play.find({ user: userId, key: { $in: seeds.map(keyOf) } })
+    .sort({ startedAt: -1 })
+    .limit(20)
+    .select("startedAt");
+  if (!seedPlays.length) return [];
+  const after = await Play.find({
+    user: userId,
+    skipped: { $ne: true },
+    $or: seedPlays.map((p) => ({
+      startedAt: { $gt: p.startedAt, $lte: new Date(p.startedAt.getTime() + TOGETHER_MS) },
+    })),
+  })
+    .limit(200)
+    .populate({ path: "song", populate: populateArtist });
+  return after.flatMap((play) => {
+    if (play.song) return playable(play.song) ? [{ song: toPlayerSong(play.song), score: WEIGHTS.playedAfter }] : [];
+    if (!play.youtubeId) return [];
+    const song = youtubeToPlayerSong({
+      videoId: play.youtubeId,
+      title: play.title,
+      channel: play.channel,
+      duration: play.duration,
+    });
+    return [{ song, score: WEIGHTS.playedAfter }];
+  });
+}
+
 module.exports = { pickRadio, keyOf, channelArtist, WEIGHTS, RADIO_SIZE };
