@@ -240,7 +240,10 @@ const songSlice = createSlice({
       state.queue.splice(state.index + 1, 0, song);
       if (!state.source.some((s) => s._id === song._id)) state.source.push(song);
     },
-    /** Add a song to the end of the queue (starts playing if nothing is) */
+    /**
+     * Add a song to the end of the queue, before any autoplay songs (starts
+     * playing if nothing is)
+     */
     addToQueue(state, action: PayloadAction<SongType>) {
       const song = action.payload;
       if (!state.song) {
@@ -249,8 +252,16 @@ const songSlice = createSlice({
         select(state, 0);
         return;
       }
-      if (state.queue.some((s) => s._id === song._id)) return;
-      state.queue.push(song);
+      if (state.song._id === song._id) return;
+      if (state.queue.some((s) => s._id === song._id && !s.autoplay)) return;
+      // Picked by the listener: drop an autoplay copy, play before autoplay songs
+      const currentId = state.song._id;
+      state.queue = state.queue.filter((s) => s._id !== song._id);
+      state.source = state.source.filter((s) => s._id !== song._id);
+      state.index = state.queue.findIndex((s) => s._id === currentId);
+      const firstAutoplay = state.queue.findIndex((s, i) => i > state.index && s.autoplay);
+      if (firstAutoplay === -1) state.queue.push(song);
+      else state.queue.splice(firstAutoplay, 0, song);
       if (!state.source.some((s) => s._id === song._id)) state.source.push(song);
     },
     /** Remove an upcoming or earlier song (not the one that is playing) */
