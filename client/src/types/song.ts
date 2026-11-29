@@ -13,4 +13,6 @@ export interface SongType {
   youtubeId?: string;
   /** YouTube channel, for YouTube songs that have no XMusic artist */
   channel?: string;
+  /** Added by autoplay when the queue ran out (song radio) */
+  autoplay?: boolean;
 }

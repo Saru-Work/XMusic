@@ -1,4 +1,7 @@
 import { useEffect, useRef, useState } from "react";
+import { useDispatch, useSelector } from "react-redux";
+import type { AppDispatch, RootState } from "../store/store";
+import { toggleAutoplay } from "../reducers/songSlice";
 import { Settings2 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { SPEEDS, type SleepTimer } from "@/lib/playback";
@@ -31,13 +34,18 @@ function sleepSummary(sleep: SleepTimer, now: number) {
   return "Off";
 }
 
-/** Playback speed and sleep timer, in a popover that opens above its button */
+/**
+ * Playback speed, sleep timer and autoplay, in a popover that opens above its
+ * button
+ */
 const PlayerOptions = ({ rate, onRate, sleep, onSleep, className }: Props) => {
   const rootRef = useRef<HTMLDivElement>(null);
   const [open, setOpen] = useState(false);
   // Captured when the popover opens, for the "pauses in N min" text
   const [openedAt, setOpenedAt] = useState(0);
   const active = rate !== 1 || sleep.kind !== "off";
+  const dispatch = useDispatch<AppDispatch>();
+  const autoplay = useSelector((s: RootState) => s.song.autoplay);
 
   useEffect(() => {
     if (!open) return;
@@ -67,7 +75,7 @@ const PlayerOptions = ({ rate, onRate, sleep, onSleep, className }: Props) => {
         aria-haspopup="dialog"
         aria-expanded={open}
         aria-label="Playback options"
-        title="Speed and sleep timer"
+        title="Speed, sleep timer and autoplay"
       >
         <Settings2 size={16} />
       </button>
@@ -131,6 +139,21 @@ const PlayerOptions = ({ rate, onRate, sleep, onSleep, className }: Props) => {
           <p role="status" className="mt-3 text-xs text-gray-400">
             {sleepSummary(sleep, openedAt)}
           </p>
+          <label className="mt-4 flex cursor-pointer items-start justify-between gap-3 border-t border-white/10 pt-3">
+            <span>
+              <span className="block">Autoplay</span>
+              <span className="block text-xs text-gray-400">
+                Play similar songs when the queue ends
+              </span>
+            </span>
+            <input
+              type="checkbox"
+              role="switch"
+              className="mt-1 h-4 w-4 cursor-pointer accent-amber-400"
+              checked={autoplay}
+              onChange={() => dispatch(toggleAutoplay())}
+            />
+          </label>
         </div>
       )}
     </div>

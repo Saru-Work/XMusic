@@ -16,11 +16,15 @@ export const store = configureStore({
   },
 });
 
-// Remember shuffle / repeat, the queue and the listening history between visits
+// Remember shuffle / repeat / autoplay, the queue and the listening history between visits
 let saved = store.getState().song;
 store.subscribe(() => {
   const player = store.getState().song;
-  if (player.shuffle !== saved.shuffle || player.repeat !== saved.repeat) {
+  if (
+    player.shuffle !== saved.shuffle ||
+    player.repeat !== saved.repeat ||
+    player.autoplay !== saved.autoplay
+  ) {
     savePlayerPrefs(player);
   }
   if (
