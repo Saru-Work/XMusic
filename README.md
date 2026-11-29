@@ -24,6 +24,11 @@ all from ChatGPT.
   bar and a full Now Playing page (`/playing`)
 - Queue with play next / add to queue / remove, shuffle, repeat (off, all, one)
 - Playback speed (0.5×–2×), sleep timer, volume with the arrow keys
+- Autoplay: when the queue runs out, similar songs keep playing (same artist
+  and album, songs people put in the same playlists or liked together, what
+  you played after it before, and official YouTube uploads by the same artist
+  as a last resort). Songs you add play first; turn it off in the player's
+  options
 - The queue and current song are restored after a reload
 - Recently played history, saved to your account and the same on every device
   (kept in the browser when you're logged out)
@@ -165,7 +170,7 @@ suggestions and YouTube playlist pages are cached for hours.
 | root | `npm run dev` | Run the API (nodemon) and the client (Vite) together |
 | `server/` | `npm start` | Run the API only |
 | `server/` | `npm run remote -- <command>` | Control your open XMusic tab from the terminal |
-| `server/` | `npm test` | Test the official-upload filter against saved YouTube searches |
+| `server/` | `npm test` | Test the official-upload filter and song radio |
 | `client/` | `npm run dev` | Run the web app only |
 | `client/` | `npm run build` | Type-check and build for production into `client/dist` |
 | `client/` | `npm run lint` | Lint the client |
@@ -267,6 +272,7 @@ server/                 Express API
   models/               Mongoose models
   youtube.js            YouTube search, trending, playlists (with caching)
   youtubeOfficial.js    which YouTube results are official uploads
+  radio.js              song radio for autoplay (POST /radio)
   test/                 server tests (npm test)
   realtime/             Socket.IO hub that sends commands to open tabs
   mcp/                  MCP server for ChatGPT: tools, song lookup, playlists
