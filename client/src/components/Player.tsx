@@ -546,8 +546,15 @@ const Deck = ({
         <ol className="space-y-0.5">
           {queue.map((item, i) => {
             const current = i === index;
+            // Where the songs autoplay added begin
+            const autoplayStart = item.autoplay && !queue[i - 1]?.autoplay;
             return (
-              <li key={`${item._id}-${i}`} className="group flex items-center">
+              <li key={`${item._id}-${i}`} className="group flex flex-wrap items-center">
+                {autoplayStart && (
+                  <p className="w-full px-2 pt-3 pb-1 text-xs uppercase tracking-wide text-white/70">
+                    Autoplay · similar songs
+                  </p>
+                )}
                 <button
                   onClick={() => {
                     if (!current) dispatch(jumpTo(i));
