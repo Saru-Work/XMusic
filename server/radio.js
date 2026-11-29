@@ -159,4 +159,52 @@ async function playedAfter(userId, seeds) {
   });
 }
 
-module.exports = { pickRadio, keyOf, channelArtist, WEIGHTS, RADIO_SIZE };
+/**
+ * Last resort: official YouTube uploads by the artist the seeds are mostly
+ * by. One search (100 quota units, then cached for a week).
+ */
+async function fromYouTube(seeds, docs) {
+  const names = new Map();
+  for (const seed of seeds) {
+    const doc = docs.find((d) => String(d._id) === String(seed._id));
+    const name = doc?.artist?.title ?? (seed.artist && typeof seed.artist === "object" ? seed.artist.title : null) ?? channelArtist(seed.channel);
+    if (name) names.set(name, (names.get(name) ?? 0) + 1);
+  }
+  const [name] = [...names.entries()].sort((a, b) => b[1] - a[1])[0] ?? [];
+  if (!name) return [];
+  try {
+    const query = `${name} songs`;
+    const { results } = officialResults(await searchYouTube(query), query);
+    return results.map((r) => ({ song: youtubeToPlayerSong(r), score: WEIGHTS.youtube }));
+  } catch {
+    // No API key or no quota left: the radio is just shorter
+    return [];
+  }
+}
+
+/**
+ * seeds: the last few songs played (player shape), most recent last.
+ * exclude: keys (song ids, "yt:<videoId>") not to suggest again.
+ * -> up to RADIO_SIZE songs in the player's shape
+ */
+async function radioSongs({ seeds, exclude = [], userId = null }) {
+  const docs = await seedDocuments(seeds);
+  await Song.populate(docs, populateArtist);
+  const groups = await Promise.all([
+    sameArtist(docs),
+    samePlaylists(docs),
+    likedTogether(docs),
+    sameChannel(seeds),
+    playedAfter(userId, seeds),
+  ]);
+  const skip = new Set([...exclude, ...seeds.map(keyOf), ...docs.map(keyOf)]);
+  let candidates = groups.flat();
+  let picked = pickRadio(candidates, { exclude: skip });
+  if (picked.length < RADIO_SIZE) {
+    candidates = candidates.concat(await fromYouTube(seeds, docs));
+    picked = pickRadio(candidates, { exclude: skip });
+  }
+  return picked;
+}
+
+module.exports = { radioSongs, pickRadio, keyOf, channelArtist, WEIGHTS, RADIO_SIZE };
