@@ -16,6 +16,7 @@ import { setLikes } from "../reducers/likesSlice";
 import type { SongType } from "../types/song";
 import { api } from "@/lib/api";
 import { startRemote } from "@/lib/remote";
+import { startAutoplay } from "@/lib/autoplay";
 import { cn } from "@/lib/utils";
 
 const LAYOUT_KEY = "xmusic:layout";
@@ -75,6 +76,9 @@ const AppLayout = () => {
       .then((data) => dispatch(setLikes(data.songs)))
       .catch(() => {});
   }, [userId, dispatch]);
+
+  // Keep the music going with similar songs when the queue runs out
+  useEffect(() => startAutoplay(), []);
 
   // Let the server (and ChatGPT, later) control playback in this tab
   useEffect(() => {
