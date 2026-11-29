@@ -89,7 +89,8 @@ async function seedDocuments(seeds) {
 
 /** Other songs by the seeds' artists, and more so from the same album */
 async function sameArtist(docs) {
-  const artists = [...new Set(docs.map((d) => d.artist && String(d.artist)).filter(Boolean))];
+  // `artist` may be populated (a document) or just the id
+  const artists = [...new Set(docs.map((d) => d.artist && String(d.artist._id ?? d.artist)).filter(Boolean))];
   if (!artists.length) return [];
   const albums = new Set(docs.map((d) => d.album && String(d.album)).filter(Boolean));
   const songs = await Song.find({ artist: { $in: artists } }).limit(200).populate(populateArtist);
