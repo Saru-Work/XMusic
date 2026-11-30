@@ -184,7 +184,14 @@ async function reorder_playlist(req, res) {
   try {
     const playlist = await findOwnPlaylist(req, res);
     if (!playlist) return;
-    const songIds = checkOrder(playlist.songs, req.body?.songIds);
+    // Songs deleted from XMusic aren't shown on the page: they can't be in
+    // the new order, and are dropped from the playlist with this save
+    const live = await Song.find({ _id: { $in: playlist.songs } }).distinct("_id");
+    const liveIds = new Set(live.map(String));
+    const songIds = checkOrder(
+      playlist.songs.filter((id) => liveIds.has(String(id))),
+      req.body?.songIds,
+    );
     // Only if nothing changed between reading the playlist and writing it
     const saved = await Playlist.updateOne(
       { _id: playlist._id, songs: playlist.songs },
