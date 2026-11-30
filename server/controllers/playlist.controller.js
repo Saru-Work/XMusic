@@ -3,6 +3,8 @@ const Playlist = require("../models/Playlist");
 const Song = require("../models/Song");
 const { fileUrl, removeFile } = require("../media");
 const { findOrCreateYouTubeSong } = require("../youtubeSong");
+const { checkOrder } = require("../playlistOrder");
+const { notifyLibraryChanged } = require("../realtime/hub");
 
 async function create_playlist(req, res) {
   const title = (req.body?.title || "").trim();
@@ -147,7 +149,33 @@ async function remove_song_from_playlist(req, res) {
   }
 }
 
+// PUT /playlist/:playlistId/order  body: { songIds } (the playlist's songs
+// in their new order) -> { songIds }
+async function reorder_playlist(req, res) {
+  try {
+    const playlist = await findOwnPlaylist(req, res);
+    if (!playlist) return;
+    const songIds = checkOrder(playlist.songs, req.body?.songIds);
+    // Only if nothing changed between reading the playlist and writing it
+    const saved = await Playlist.updateOne(
+      { _id: playlist._id, songs: playlist.songs },
+      { $set: { songs: songIds.map((id) => new mongoose.Types.ObjectId(id)) } },
+    );
+    if (!saved.matchedCount) {
+      return res.status(409).json({ message: "The playlist changed since it was loaded. Reload it and try again." });
+    }
+    // Other open tabs show the new order
+    notifyLibraryChanged(String(req.user._id), { kind: "playlists", playlistId: String(playlist._id) });
+    return res.json({ songIds });
+  } catch (err) {
+    return res
+      .status(err.status || 500)
+      .json({ message: err.status ? err.message : "Server Error!" });
+  }
+}
+
 module.exports = {
+  reorder_playlist,
   create_playlist,
   get_playlists,
   get_playlist,

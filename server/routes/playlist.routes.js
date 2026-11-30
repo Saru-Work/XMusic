@@ -10,6 +10,7 @@ const {
   add_song_to_playlist,
   add_youtube_to_playlist,
   remove_song_from_playlist,
+  reorder_playlist,
 } = require("../controllers/playlist.controller");
 
 const playlist_router = express.Router();
@@ -24,6 +25,7 @@ playlist_router.put(
   edit_playlist,
 );
 playlist_router.delete("/:playlistId", auth_middleware, delete_playlist);
+playlist_router.put("/:playlistId/order", auth_middleware, reorder_playlist);
 playlist_router.post(
   "/:playlistId/youtube",
   auth_middleware,
