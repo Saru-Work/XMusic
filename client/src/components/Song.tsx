@@ -16,9 +16,11 @@ interface Props {
   subtitle?: string;
   /** Extra control shown at the end of the row (e.g. a remove button) */
   action?: ReactNode;
+  /** Control shown at the start of the row (e.g. a drag handle) */
+  leading?: ReactNode;
 }
 
-const Song = ({ song, queue, subtitle, action }: Props) => {
+const Song = ({ song, queue, subtitle, action, leading }: Props) => {
   const dispatch = useDispatch<AppDispatch>();
   const current = useSelector((s: RootState) => s.song.song);
   const isPlaying = useSelector((s: RootState) => s.song.isPlaying);
@@ -42,6 +44,7 @@ const Song = ({ song, queue, subtitle, action }: Props) => {
     <div
       className={`group flex items-center gap-2 rounded-sm border-b border-white/10 text-sm text-white hover:bg-white/10 ${isCurrent ? "bg-white/5" : ""}`}
     >
+      {leading}
       <button
         type="button"
         onClick={toggle}
