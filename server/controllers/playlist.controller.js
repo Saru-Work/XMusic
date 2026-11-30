@@ -4,8 +4,35 @@ const Song = require("../models/Song");
 const { fileUrl, removeFile } = require("../media");
 const { findOrCreateYouTubeSong } = require("../youtubeSong");
 const { checkOrder } = require("../playlistOrder");
+const { mapLimited } = require("../mcp/resolve");
 const { notifyLibraryChanged } = require("../realtime/hub");
 
+const MAX_NEW_PLAYLIST_SONGS = 500;
+
+/**
+ * [{ songId } | { videoId, duration? }] -> saved Song ids, in order and
+ * without repeats. YouTube results are stored once as artist-less songs;
+ * songs that can't be found or looked up are left out.
+ */
+async function savedSongIds(items) {
+  const list = (Array.isArray(items) ? items : []).slice(0, MAX_NEW_PLAYLIST_SONGS);
+  const ids = await mapLimited(list, 5, async (item) => {
+    try {
+      if (item?.videoId) return (await findOrCreateYouTubeSong(item.videoId, item.duration))._id;
+      if (typeof item?.songId === "string" && mongoose.isValidObjectId(item.songId)) {
+        return (await Song.exists({ _id: item.songId }))?._id ?? null;
+      }
+    } catch {
+      // e.g. a YouTube video that was deleted
+    }
+    return null;
+  });
+  const seen = new Set();
+  return ids.filter((id) => id && !seen.has(String(id)) && seen.add(String(id)));
+}
+
+// POST /playlist/create  body: { title, songs?: [{ songId } | { videoId, duration? }] }
+// -> { playlist, skipped } (skipped: songs that couldn't be saved)
 async function create_playlist(req, res) {
   const title = (req.body?.title || "").trim();
   const user = req.user;
@@ -13,8 +40,10 @@ async function create_playlist(req, res) {
     return res.status(400).json({ message: "Title is required" });
   }
   try {
-    const playlist = await Playlist.create({ title, user: user._id });
-    return res.json({ playlist });
+    const requested = Array.isArray(req.body?.songs) ? req.body.songs.length : 0;
+    const songs = await savedSongIds(req.body?.songs);
+    const playlist = await Playlist.create({ title, user: user._id, songs });
+    return res.json({ playlist, skipped: Math.max(0, Math.min(requested, MAX_NEW_PLAYLIST_SONGS) - songs.length) });
   } catch (err) {
     return res.status(500).json({ message: "Server Error!" });
   }
