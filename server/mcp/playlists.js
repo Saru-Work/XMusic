@@ -145,33 +145,39 @@ async function playlistSongs(playlist) {
  * Removes songs by id, or by a query matched against the playlist's titles
  * and artists (every word must appear).
  */
+/**
+ * The songs of `playlist` an item points at: by id (library id or
+ * yt:<videoId>), or by a query whose words all start words of the title,
+ * artist or channel. A query that matches several songs is refused, so a
+ * vague request can't change more than meant.
+ */
+function matchSongs(playlist, songs, item, verb) {
+  const id = String(item.id || "").trim();
+  if (id) return songs.filter((s) => s._id === id || (s.youtubeId && `${YOUTUBE_PREFIX}${s.youtubeId}` === id));
+  const words = wordsOf(item.query);
+  const matches = songs.filter((s) => {
+    const artist = typeof s.artist === "object" && s.artist ? s.artist.title : "";
+    const text = wordsOf(`${s.title} ${artist} ${s.channel || ""}`);
+    return words.length > 0 && words.every((w) => text.some((t) => t.startsWith(w)));
+  });
+  if (matches.length > 1) {
+    throw new LibraryError(
+      `"${item.query}" matches ${matches.length} songs in "${playlist.title}": ${matches
+        .slice(0, 10)
+        .map((s) => `"${s.title}" (id ${s._id})`)
+        .join(", ")}. ${verb} them by id.`,
+    );
+  }
+  return matches;
+}
+
 async function removeFromPlaylist(userId, ref, items) {
   const playlist = await findOwnPlaylist(userId, ref);
   const songs = await playlistSongs(playlist);
   const remove = new Map();
   const notFound = [];
   for (const item of items) {
-    const id = String(item.id || "").trim();
-    let matches = [];
-    if (id) {
-      matches = songs.filter((s) => s._id === id || (s.youtubeId && `${YOUTUBE_PREFIX}${s.youtubeId}` === id));
-    } else {
-      const words = wordsOf(item.query);
-      matches = songs.filter((s) => {
-        const artist = typeof s.artist === "object" && s.artist ? s.artist.title : "";
-        const text = wordsOf(`${s.title} ${artist} ${s.channel || ""}`);
-        return words.length > 0 && words.every((w) => text.some((t) => t.startsWith(w)));
-      });
-      // A vague query shouldn't empty the playlist
-      if (matches.length > 1) {
-        throw new LibraryError(
-          `"${item.query}" matches ${matches.length} songs in "${playlist.title}": ${matches
-            .slice(0, 10)
-            .map((s) => `"${s.title}" (id ${s._id})`)
-            .join(", ")}. Remove them by id.`,
-        );
-      }
-    }
+    const matches = matchSongs(playlist, songs, item, "Remove");
     if (!matches.length) notFound.push(item.query ?? item.id);
     for (const song of matches) remove.set(song._id, song.title);
   }
