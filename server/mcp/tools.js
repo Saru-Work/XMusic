@@ -153,6 +153,7 @@ const TOOL_SCOPES = {
   create_playlist: "library:write",
   add_to_playlist: "library:write",
   remove_from_playlist: "library:write",
+  move_in_playlist: "library:write",
   update_playlist: "library:write",
   delete_playlist: "library:write",
   like_songs: "library:write",
@@ -502,6 +503,28 @@ function registerTools(server, { userId, scopes = Object.values(TOOL_SCOPES) }) 
         const songs = found.songs.slice(0, MAX_COLLECTION_SONGS * 5).map(brief);
         const head = `"${found.playlist.title}" (id ${found.playlist.id}) has ${songs.length} song${songs.length === 1 ? "" : "s"}.`;
         return result(songs.length ? `${head}\n${JSON.stringify(songs)}` : head, { playlist: found.playlist, songs });
+      }),
+  );
+
+  register(
+    "move_in_playlist",
+    {
+      title: "Move a song in a playlist",
+      description:
+        "Move one song to another position in one of the listener's playlists (1 = first). " +
+        "Give the song by id (from get_playlist) or a query matched against the playlist's songs; to reorder several, call this once per song, top to bottom.",
+      inputSchema: {
+        playlist: playlistRef,
+        item: songItem,
+        position: z.number().int().min(1).describe("Where the song should end up: 1 for the top; past the end means last."),
+      },
+      annotations: { ...libraryChange, idempotentHint: true },
+    },
+    async ({ playlist, item, position }) =>
+      libraryCall(async () => {
+        const done = await library.moveInPlaylist(userId, playlist, item, position);
+        changed({ kind: "playlists", playlistId: done.playlist.id });
+        return result(`Moved "${done.moved}" to position ${done.position} in "${done.playlist.title}".`, done);
       }),
   );
 

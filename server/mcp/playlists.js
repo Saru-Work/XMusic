@@ -8,6 +8,7 @@ const User = require("../models/User");
 const { findOrCreateYouTubeSong } = require("../youtubeSong");
 const { YOUTUBE_PREFIX, toPlayerSong } = require("./library");
 const { mapLimited } = require("./resolve");
+const { moveItem } = require("../playlistOrder");
 
 /** Playlists can't grow past this through MCP */
 const MAX_PLAYLIST_SONGS = 500;
@@ -142,10 +143,6 @@ async function playlistSongs(playlist) {
 }
 
 /**
- * Removes songs by id, or by a query matched against the playlist's titles
- * and artists (every word must appear).
- */
-/**
  * The songs of `playlist` an item points at: by id (library id or
  * yt:<videoId>), or by a query whose words all start words of the title,
  * artist or channel. A query that matches several songs is refused, so a
@@ -171,6 +168,10 @@ function matchSongs(playlist, songs, item, verb) {
   return matches;
 }
 
+/**
+ * Removes songs by id, or by a query matched against the playlist's titles
+ * and artists (every word must appear).
+ */
 async function removeFromPlaylist(userId, ref, items) {
   const playlist = await findOwnPlaylist(userId, ref);
   const songs = await playlistSongs(playlist);
@@ -189,6 +190,23 @@ async function removeFromPlaylist(userId, ref, items) {
     removed: [...remove.values()],
     notFound,
   };
+}
+
+/** Moves one song to `position` (1 = first) in the order get_playlist shows */
+async function moveInPlaylist(userId, ref, item, position) {
+  const playlist = await findOwnPlaylist(userId, ref);
+  // Before populating: songs that no longer exist keep their place
+  const ids = playlist.songs.map(String);
+  const songs = await playlistSongs(playlist);
+  const [song] = matchSongs(playlist, songs, item, "Move");
+  if (!song) throw new LibraryError(`${JSON.stringify(item.query ?? item.id)} isn't in "${playlist.title}".`);
+  const target = Math.max(1, Math.min(position, songs.length));
+  const from = ids.indexOf(song._id);
+  const to = ids.indexOf(songs[target - 1]._id);
+  const order = moveItem(ids, from, to);
+  const saved = await Playlist.updateOne({ _id: playlist._id, songs: ids }, { $set: { songs: order } });
+  if (!saved.matchedCount) throw new LibraryError("The playlist changed while moving the song; try again.");
+  return { playlist: summary(playlist), moved: song.title, position: target };
 }
 
 async function getPlaylist(userId, ref) {
@@ -256,6 +274,7 @@ module.exports = {
   createPlaylist,
   addToPlaylist,
   removeFromPlaylist,
+  moveInPlaylist,
   getPlaylist,
   updatePlaylist,
   deletePlaylist,
