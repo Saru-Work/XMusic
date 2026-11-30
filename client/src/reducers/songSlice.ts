@@ -273,6 +273,29 @@ const songSlice = createSlice({
       state.source = state.source.filter((s) => s._id !== removed._id);
       if (position < state.index) state.index -= 1;
     },
+    /**
+     * Move the song at `from` to `to` (queue positions). The current song
+     * keeps playing; when shuffle is off the new order is also the order to
+     * go back to. Autoplay songs stay at the end: one moved above songs the
+     * listener picked becomes one of theirs.
+     */
+    moveInQueue(state, action: PayloadAction<{ from: number; to: number }>) {
+      const { from, to } = action.payload;
+      if (!state.queue[from] || !state.queue[to] || from === to) return;
+      const currentId = state.song?._id;
+      const queue = [...state.queue];
+      const [moved] = queue.splice(from, 1);
+      queue.splice(to, 0, moved);
+      // Anything followed by a picked song isn't autoplay any more
+      let picked = false;
+      for (let i = queue.length - 1; i >= 0; i--) {
+        if (!queue[i].autoplay) picked = true;
+        else if (picked) queue[i] = { ...queue[i], autoplay: false };
+      }
+      state.queue = queue;
+      state.index = queue.findIndex((s) => s._id === currentId);
+      if (!state.shuffle) state.source = [...queue];
+    },
     /** Drop everything after the current song */
     clearUpcoming(state) {
       const upcoming = new Set(
@@ -325,5 +348,6 @@ export const {
   removeSong,
   toggleAutoplay,
   addAutoplay,
+  moveInQueue,
 } = songSlice.actions;
 export default songSlice.reducer;
