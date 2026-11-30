@@ -51,6 +51,7 @@ import { SPEEDS, type SleepTimer } from "@/lib/playback";
 import { trackEnd, trackJump, trackProgress } from "@/lib/listening";
 import { showToast } from "../reducers/toastSlice";
 import { useDragReorder } from "@/lib/useDragReorder";
+import SaveQueueButton from "./SaveQueueButton";
 
 const VOLUME_KEY = "xmusic:volume";
 const SEEK_STEP = 5;
@@ -539,15 +540,18 @@ const Deck = ({
           <h3 className="text-xs uppercase tracking-wide text-white/70">
             Queue · {plural(queue.length, "song")}
           </h3>
-          {index < queue.length - 1 && (
-            <button
-              className="cursor-pointer rounded-full px-2 py-0.5 text-xs text-gray-300 hover:bg-white/10 hover:text-white"
-              onClick={() => dispatch(clearUpcoming())}
-              title="Remove the songs after this one"
-            >
-              Clear upcoming
-            </button>
-          )}
+          <div className="flex items-center gap-1">
+            <SaveQueueButton />
+            {index < queue.length - 1 && (
+              <button
+                className="cursor-pointer rounded-full px-2 py-0.5 text-xs text-gray-300 hover:bg-white/10 hover:text-white"
+                onClick={() => dispatch(clearUpcoming())}
+                title="Remove the songs after this one"
+              >
+                Clear upcoming
+              </button>
+            )}
+          </div>
         </div>
         <ol className="space-y-0.5">
           {queue.map((item, i) => {
