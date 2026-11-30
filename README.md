@@ -23,6 +23,8 @@ all from ChatGPT.
 - One player for uploaded audio files and YouTube videos, with a bottom player
   bar and a full Now Playing page (`/playing`)
 - Queue with play next / add to queue / remove, shuffle, repeat (off, all, one)
+- Drag songs to reorder the queue and your playlists (or focus a row's handle
+  and use the up / down arrow keys); **Save** turns the queue into a playlist
 - Playback speed (0.5×–2×), sleep timer, volume with the arrow keys
 - Autoplay: when the queue runs out, similar songs keep playing (same artist
   and album, songs people put in the same playlists or liked together, what
@@ -59,8 +61,8 @@ all from ChatGPT.
   or on YouTube and plays them in your open XMusic tab, even while you stay in
   the ChatGPT tab
 - Say *"make me a 2000s Tamil playlist"*: it saves the playlist to your
-  library and can start it. It can also add or remove songs, rename or delete
-  playlists, and like or unlike songs; your open tab updates right away
+  library and can start it. It can also add, remove or move songs, rename or
+  delete playlists, and like or unlike songs; your open tab updates right away
 - Pause, skip, shuffle, repeat and "what's playing?" from the chat
 - See and disconnect connected apps on the **Connected apps** page
 - `npm run remote` controls your open tab from the terminal
@@ -105,7 +107,7 @@ Grouped by the permissions you approve on the connect page:
 |---|---|---|
 | `music:read` | Search your library and YouTube, see what's playing, list your playlists and liked songs | `search_music`, `get_now_playing`, `list_my_library` |
 | `player:control` | Play songs, albums, artists, playlists or liked songs; pause, skip, shuffle, repeat | `play`, `play_collection`, `control_playback` |
-| `library:write` | Create and edit your playlists and liked songs | `create_playlist`, `add_to_playlist`, `remove_from_playlist`, `get_playlist`, `update_playlist`, `delete_playlist`, `like_songs`, `unlike_songs` |
+| `library:write` | Create and edit your playlists and liked songs | `create_playlist`, `add_to_playlist`, `remove_from_playlist`, `move_in_playlist`, `get_playlist`, `update_playlist`, `delete_playlist`, `like_songs`, `unlike_songs` |
 
 ChatGPT can only change your own playlists. Removing songs and deleting a
 playlist are marked as destructive, so ChatGPT normally asks you first. To disconnect it, use **Connected apps**
@@ -170,7 +172,7 @@ suggestions and YouTube playlist pages are cached for hours.
 | root | `npm run dev` | Run the API (nodemon) and the client (Vite) together |
 | `server/` | `npm start` | Run the API only |
 | `server/` | `npm run remote -- <command>` | Control your open XMusic tab from the terminal |
-| `server/` | `npm test` | Test the official-upload filter and song radio |
+| `server/` | `npm test` | Test the official-upload filter, song radio and playlist ordering |
 | `client/` | `npm run dev` | Run the web app only |
 | `client/` | `npm run build` | Type-check and build for production into `client/dist` |
 | `client/` | `npm run lint` | Lint the client |
