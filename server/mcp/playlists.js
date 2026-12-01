@@ -8,6 +8,7 @@ const User = require("../models/User");
 const { findOrCreateYouTubeSong } = require("../youtubeSong");
 const { YOUTUBE_PREFIX, toPlayerSong } = require("./library");
 const { mapLimited } = require("./resolve");
+const { moveItem } = require("../playlistOrder");
 
 /** Playlists can't grow past this through MCP */
 const MAX_PLAYLIST_SONGS = 500;
@@ -142,6 +143,32 @@ async function playlistSongs(playlist) {
 }
 
 /**
+ * The songs of `playlist` an item points at: by id (library id or
+ * yt:<videoId>), or by a query whose words all start words of the title,
+ * artist or channel. A query that matches several songs is refused, so a
+ * vague request can't change more than meant.
+ */
+function matchSongs(playlist, songs, item, verb) {
+  const id = String(item.id || "").trim();
+  if (id) return songs.filter((s) => s._id === id || (s.youtubeId && `${YOUTUBE_PREFIX}${s.youtubeId}` === id));
+  const words = wordsOf(item.query);
+  const matches = songs.filter((s) => {
+    const artist = typeof s.artist === "object" && s.artist ? s.artist.title : "";
+    const text = wordsOf(`${s.title} ${artist} ${s.channel || ""}`);
+    return words.length > 0 && words.every((w) => text.some((t) => t.startsWith(w)));
+  });
+  if (matches.length > 1) {
+    throw new LibraryError(
+      `"${item.query}" matches ${matches.length} songs in "${playlist.title}": ${matches
+        .slice(0, 10)
+        .map((s) => `"${s.title}" (id ${s._id})`)
+        .join(", ")}. ${verb} them by id.`,
+    );
+  }
+  return matches;
+}
+
+/**
  * Removes songs by id, or by a query matched against the playlist's titles
  * and artists (every word must appear).
  */
@@ -151,27 +178,7 @@ async function removeFromPlaylist(userId, ref, items) {
   const remove = new Map();
   const notFound = [];
   for (const item of items) {
-    const id = String(item.id || "").trim();
-    let matches = [];
-    if (id) {
-      matches = songs.filter((s) => s._id === id || (s.youtubeId && `${YOUTUBE_PREFIX}${s.youtubeId}` === id));
-    } else {
-      const words = wordsOf(item.query);
-      matches = songs.filter((s) => {
-        const artist = typeof s.artist === "object" && s.artist ? s.artist.title : "";
-        const text = wordsOf(`${s.title} ${artist} ${s.channel || ""}`);
-        return words.length > 0 && words.every((w) => text.some((t) => t.startsWith(w)));
-      });
-      // A vague query shouldn't empty the playlist
-      if (matches.length > 1) {
-        throw new LibraryError(
-          `"${item.query}" matches ${matches.length} songs in "${playlist.title}": ${matches
-            .slice(0, 10)
-            .map((s) => `"${s.title}" (id ${s._id})`)
-            .join(", ")}. Remove them by id.`,
-        );
-      }
-    }
+    const matches = matchSongs(playlist, songs, item, "Remove");
     if (!matches.length) notFound.push(item.query ?? item.id);
     for (const song of matches) remove.set(song._id, song.title);
   }
@@ -183,6 +190,23 @@ async function removeFromPlaylist(userId, ref, items) {
     removed: [...remove.values()],
     notFound,
   };
+}
+
+/** Moves one song to `position` (1 = first) in the order get_playlist shows */
+async function moveInPlaylist(userId, ref, item, position) {
+  const playlist = await findOwnPlaylist(userId, ref);
+  // Before populating: songs that no longer exist keep their place
+  const ids = playlist.songs.map(String);
+  const songs = await playlistSongs(playlist);
+  const [song] = matchSongs(playlist, songs, item, "Move");
+  if (!song) throw new LibraryError(`${JSON.stringify(item.query ?? item.id)} isn't in "${playlist.title}".`);
+  const target = Math.max(1, Math.min(position, songs.length));
+  const from = ids.indexOf(song._id);
+  const to = ids.indexOf(songs[target - 1]._id);
+  const order = moveItem(ids, from, to);
+  const saved = await Playlist.updateOne({ _id: playlist._id, songs: ids }, { $set: { songs: order } });
+  if (!saved.matchedCount) throw new LibraryError("The playlist changed while moving the song; try again.");
+  return { playlist: summary(playlist), moved: song.title, position: target };
 }
 
 async function getPlaylist(userId, ref) {
@@ -250,6 +274,7 @@ module.exports = {
   createPlaylist,
   addToPlaylist,
   removeFromPlaylist,
+  moveInPlaylist,
   getPlaylist,
   updatePlaylist,
   deletePlaylist,

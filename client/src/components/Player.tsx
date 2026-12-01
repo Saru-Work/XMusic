@@ -10,6 +10,7 @@ import { Link, useLocation, useNavigate } from "react-router-dom";
 import {
   ChevronDown,
   ChevronUp,
+  GripVertical,
   Pause,
   Play,
   Repeat,
@@ -29,6 +30,7 @@ import {
   clearUpcoming,
   cycleRepeat,
   jumpTo,
+  moveInQueue,
   removeFromQueue,
   nextSong,
   prevSong,
@@ -48,6 +50,8 @@ import PlayerOptions from "./PlayerOptions";
 import { SPEEDS, type SleepTimer } from "@/lib/playback";
 import { trackEnd, trackJump, trackProgress } from "@/lib/listening";
 import { showToast } from "../reducers/toastSlice";
+import { useDragReorder } from "@/lib/useDragReorder";
+import SaveQueueButton from "./SaveQueueButton";
 
 const VOLUME_KEY = "xmusic:volume";
 const SEEK_STEP = 5;
@@ -168,6 +172,9 @@ const Deck = ({
     (s: RootState) => s.song,
   );
   const engineRef = useRef<EngineHandle>(null);
+  const reorder = useDragReorder(queue.length, (from, to) =>
+    dispatch(moveInQueue({ from, to })),
+  );
   const [time, setTime] = useState(0);
   const [duration, setDuration] = useState(song.duration || 0);
   const [failure, setFailure] = useState<string | null>(null);
@@ -533,15 +540,18 @@ const Deck = ({
           <h3 className="text-xs uppercase tracking-wide text-white/70">
             Queue · {plural(queue.length, "song")}
           </h3>
-          {index < queue.length - 1 && (
-            <button
-              className="cursor-pointer rounded-full px-2 py-0.5 text-xs text-gray-300 hover:bg-white/10 hover:text-white"
-              onClick={() => dispatch(clearUpcoming())}
-              title="Remove the songs after this one"
-            >
-              Clear upcoming
-            </button>
-          )}
+          <div className="flex items-center gap-1">
+            <SaveQueueButton />
+            {index < queue.length - 1 && (
+              <button
+                className="cursor-pointer rounded-full px-2 py-0.5 text-xs text-gray-300 hover:bg-white/10 hover:text-white"
+                onClick={() => dispatch(clearUpcoming())}
+                title="Remove the songs after this one"
+              >
+                Clear upcoming
+              </button>
+            )}
+          </div>
         </div>
         <ol className="space-y-0.5">
           {queue.map((item, i) => {
@@ -549,12 +559,28 @@ const Deck = ({
             // Where the songs autoplay added begin
             const autoplayStart = item.autoplay && !queue[i - 1]?.autoplay;
             return (
-              <li key={`${item._id}-${i}`} className="group flex flex-wrap items-center">
+              <li
+                key={`${item._id}-${i}`}
+                ref={reorder.rowRef(i)}
+                className={cn(
+                  "group flex flex-wrap items-center",
+                  reorder.dragging === i && "opacity-40",
+                  reorder.indicator(i) === "before" && "shadow-[inset_0_2px_0_#fbbf24]",
+                  reorder.indicator(i) === "after" && "shadow-[inset_0_-2px_0_#fbbf24]",
+                )}
+              >
                 {autoplayStart && (
                   <p className="w-full px-2 pt-3 pb-1 text-xs uppercase tracking-wide text-white/70">
                     Autoplay · similar songs
                   </p>
                 )}
+                <button
+                  type="button"
+                  className="cursor-grab touch-none rounded-sm p-1 text-gray-500 opacity-60 hover:text-white group-hover:opacity-100 focus-visible:opacity-100 active:cursor-grabbing"
+                  {...reorder.handleProps(i, item.title)}
+                >
+                  <GripVertical size={14} />
+                </button>
                 <button
                   onClick={() => {
                     if (!current) dispatch(jumpTo(i));

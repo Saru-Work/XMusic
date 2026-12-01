@@ -3,7 +3,36 @@ const Playlist = require("../models/Playlist");
 const Song = require("../models/Song");
 const { fileUrl, removeFile } = require("../media");
 const { findOrCreateYouTubeSong } = require("../youtubeSong");
+const { checkOrder } = require("../playlistOrder");
+const { mapLimited } = require("../mcp/resolve");
+const { notifyLibraryChanged } = require("../realtime/hub");
 
+const MAX_NEW_PLAYLIST_SONGS = 500;
+
+/**
+ * [{ songId } | { videoId, duration? }] -> saved Song ids, in order and
+ * without repeats. YouTube results are stored once as artist-less songs;
+ * songs that can't be found or looked up are left out.
+ */
+async function savedSongIds(items) {
+  const list = (Array.isArray(items) ? items : []).slice(0, MAX_NEW_PLAYLIST_SONGS);
+  const ids = await mapLimited(list, 5, async (item) => {
+    try {
+      if (item?.videoId) return (await findOrCreateYouTubeSong(item.videoId, item.duration))._id;
+      if (typeof item?.songId === "string" && mongoose.isValidObjectId(item.songId)) {
+        return (await Song.exists({ _id: item.songId }))?._id ?? null;
+      }
+    } catch {
+      // e.g. a YouTube video that was deleted
+    }
+    return null;
+  });
+  const seen = new Set();
+  return ids.filter((id) => id && !seen.has(String(id)) && seen.add(String(id)));
+}
+
+// POST /playlist/create  body: { title, songs?: [{ songId } | { videoId, duration? }] }
+// -> { playlist, skipped } (skipped: songs that couldn't be saved)
 async function create_playlist(req, res) {
   const title = (req.body?.title || "").trim();
   const user = req.user;
@@ -11,8 +40,10 @@ async function create_playlist(req, res) {
     return res.status(400).json({ message: "Title is required" });
   }
   try {
-    const playlist = await Playlist.create({ title, user: user._id });
-    return res.json({ playlist });
+    const requested = Array.isArray(req.body?.songs) ? req.body.songs.length : 0;
+    const songs = await savedSongIds(req.body?.songs);
+    const playlist = await Playlist.create({ title, user: user._id, songs });
+    return res.json({ playlist, skipped: Math.max(0, Math.min(requested, MAX_NEW_PLAYLIST_SONGS) - songs.length) });
   } catch (err) {
     return res.status(500).json({ message: "Server Error!" });
   }
@@ -147,7 +178,40 @@ async function remove_song_from_playlist(req, res) {
   }
 }
 
+// PUT /playlist/:playlistId/order  body: { songIds } (the playlist's songs
+// in their new order) -> { songIds }
+async function reorder_playlist(req, res) {
+  try {
+    const playlist = await findOwnPlaylist(req, res);
+    if (!playlist) return;
+    // Songs deleted from XMusic aren't shown on the page: they can't be in
+    // the new order, and are dropped from the playlist with this save
+    const live = await Song.find({ _id: { $in: playlist.songs } }).distinct("_id");
+    const liveIds = new Set(live.map(String));
+    const songIds = checkOrder(
+      playlist.songs.filter((id) => liveIds.has(String(id))),
+      req.body?.songIds,
+    );
+    // Only if nothing changed between reading the playlist and writing it
+    const saved = await Playlist.updateOne(
+      { _id: playlist._id, songs: playlist.songs },
+      { $set: { songs: songIds.map((id) => new mongoose.Types.ObjectId(id)) } },
+    );
+    if (!saved.matchedCount) {
+      return res.status(409).json({ message: "The playlist changed since it was loaded. Reload it and try again." });
+    }
+    // Other open tabs show the new order
+    notifyLibraryChanged(String(req.user._id), { kind: "playlists", playlistId: String(playlist._id) });
+    return res.json({ songIds });
+  } catch (err) {
+    return res
+      .status(err.status || 500)
+      .json({ message: err.status ? err.message : "Server Error!" });
+  }
+}
+
 module.exports = {
+  reorder_playlist,
   create_playlist,
   get_playlists,
   get_playlist,

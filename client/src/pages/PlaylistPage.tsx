@@ -1,7 +1,7 @@
 import { useState } from "react";
 import type { PlaylistType } from "../types/playlist";
 import { useNavigate, useParams } from "react-router-dom";
-import { ListMusic, Music, Pencil, Play, Plus, Trash2, X } from "lucide-react";
+import { GripVertical, ListMusic, Music, Pencil, Play, Plus, Trash2, X } from "lucide-react";
 import Modal from "../components/Modal";
 import UpdatePlaylistForm from "../components/UpdatePlaylistForm";
 import { useDispatch, useSelector } from "react-redux";
@@ -10,7 +10,9 @@ import AddSongsToPlaylistForm from "../components/AddSongsToPlaylistForm";
 import Song from "../components/Song";
 import CoverImage from "../components/CoverImage";
 import { playQueue } from "../reducers/songSlice";
-import { api, errorMessage, useApi } from "@/lib/api";
+import { api, ApiError, errorMessage, useApi } from "@/lib/api";
+import { useDragReorder } from "@/lib/useDragReorder";
+import { cn } from "@/lib/utils";
 import { plural } from "@/lib/format";
 import {
   EmptyState,
@@ -32,6 +34,32 @@ const PlaylistPage = () => {
   const { data, error, loading, reload, setData } = useApi<{
     playlist: PlaylistType;
   }>(`/playlist/get/${playlistId}`, { refreshOn: "playlists" });
+  /** Shows the new order at once and saves it; puts the old one back if that fails */
+  async function moveSong(from: number, to: number) {
+    if (!data) return;
+    const before = data.playlist.songs.filter(Boolean);
+    const after = [...before];
+    const [moved] = after.splice(from, 1);
+    after.splice(to, 0, moved);
+    setActionError(null);
+    setData((d) => ({ playlist: { ...d.playlist, songs: after } }));
+    try {
+      await api(`/playlist/${data.playlist._id}/order`, {
+        method: "PUT",
+        json: { songIds: after.map((s) => s._id) },
+      });
+    } catch (err) {
+      setData((d) => ({ playlist: { ...d.playlist, songs: before } }));
+      setActionError(errorMessage(err));
+      // Changed somewhere else meanwhile: show what it is now
+      if (err instanceof ApiError && err.status === 409) reload();
+    }
+  }
+
+  const reorder = useDragReorder(
+    data?.playlist.songs.filter(Boolean).length ?? 0,
+    (from, to) => void moveSong(from, to),
+  );
 
   if (loading) return <LoadingState />;
   if (error || !data) {
@@ -165,24 +193,45 @@ const PlaylistPage = () => {
             {isOwner && "Use “Add songs” to start filling it."}
           </EmptyState>
         ) : (
-          songs.map((song) => (
-            <Song
+          songs.map((song, i) => (
+            <div
               key={song._id}
-              song={song}
-              queue={songs}
-              action={
-                isOwner && (
-                  <button
-                    className={iconButton}
-                    onClick={() => removeSong(song._id)}
-                    aria-label={`Remove ${song.title} from playlist`}
-                    title="Remove from playlist"
-                  >
-                    <X size={14} />
-                  </button>
-                )
-              }
-            />
+              ref={reorder.rowRef(i)}
+              className={cn(
+                reorder.dragging === i && "opacity-40",
+                reorder.indicator(i) === "before" && "shadow-[inset_0_2px_0_#fbbf24]",
+                reorder.indicator(i) === "after" && "shadow-[inset_0_-2px_0_#fbbf24]",
+              )}
+            >
+              <Song
+                song={song}
+                queue={songs}
+                leading={
+                  isOwner &&
+                  songs.length > 1 && (
+                    <button
+                      type="button"
+                      className="ml-1 cursor-grab touch-none rounded-sm p-1 text-gray-500 opacity-60 hover:text-white group-hover:opacity-100 focus-visible:opacity-100 active:cursor-grabbing"
+                      {...reorder.handleProps(i, song.title)}
+                    >
+                      <GripVertical size={14} />
+                    </button>
+                  )
+                }
+                action={
+                  isOwner && (
+                    <button
+                      className={iconButton}
+                      onClick={() => removeSong(song._id)}
+                      aria-label={`Remove ${song.title} from playlist`}
+                      title="Remove from playlist"
+                    >
+                      <X size={14} />
+                    </button>
+                  )
+                }
+              />
+            </div>
           ))
         )}
       </div>

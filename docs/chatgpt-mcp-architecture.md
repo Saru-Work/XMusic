@@ -74,6 +74,7 @@ and play.
 | `create_playlist(title, description?, items[]?, play?, shuffle?)` | library | New playlist in the listener's library, optionally filled (items as in `play`) and started. |
 | `add_to_playlist(playlist, items[])` | library | Append songs; ones already in it are skipped. |
 | `remove_from_playlist(playlist, items[])` | library (destructive) | Remove by song id or by a query matched against the playlist; an ambiguous query removes nothing and lists the matches. |
+| `move_in_playlist(playlist, item, position)` | library | Move one song (by id or query) to a 1-based position; fails if the playlist changed meanwhile. |
 | `get_playlist(playlist)` | library, read-only | Songs of one of the listener's playlists, with ids. |
 | `update_playlist(playlist, title?, description?)` | library | Rename / change the description. |
 | `delete_playlist(playlist)` | library (destructive) | Delete a playlist (songs stay in XMusic). |
