@@ -16,7 +16,7 @@ const {
   youtubeToPlayerSong,
 } = require("./library");
 const library = require("./playlists");
-const { QueueError, findInQueue, targetIndex, describeQueue, queueData, line } = require("./queue");
+const { QueueError, findInQueue, targetIndex, describeQueue, queueData } = require("./queue");
 
 const FROM = "ChatGPT";
 const MAX_PLAY_ITEMS = 50;
@@ -163,6 +163,8 @@ const TOOL_SCOPES = {
   control_playback: "player:control",
   move_in_queue: "player:control",
   remove_from_queue: "player:control",
+  skip_to_song: "player:control",
+  clear_queue: "player:control",
   create_playlist: "library:write",
   add_to_playlist: "library:write",
   remove_from_playlist: "library:write",
@@ -473,6 +475,45 @@ function registerTools(server, { userId, scopes = Object.values(TOOL_SCOPES) }) 
           : "Nothing was removed (the queue changed in the meantime).";
         return queueResult(sent.answer, [intro, ...notes].join(" "));
       }),
+  );
+
+  register(
+    "skip_to_song",
+    {
+      title: "Skip to a song in the queue",
+      description:
+        "Start playing a song that is already in the queue (by position, id or name from get_queue), keeping the rest of the queue as it is. " +
+        "Songs between the current one and it count as played; to keep them for later, move the song to play next with move_in_queue and skip once instead.",
+      inputSchema: { item: queueItem },
+      annotations: playerChange,
+    },
+    async ({ item }) =>
+      queueCall(async () => {
+        const { queue, error } = await readQueue();
+        if (error) return error;
+        const song = queue.songs[findInQueue(queue, item)];
+        const sent = await send(userId, { type: "queue", action: "jump", songId: song.id });
+        if (sent.error) return sent.error;
+        const held = HELD.includes(sent.answer.reason);
+        return queueResult(sent.answer, held ? `Skipped to "${song.title}".` : sent.answer.ok ? `Now playing "${song.title}".` : "");
+      }),
+  );
+
+  register(
+    "clear_queue",
+    {
+      title: "Clear the upcoming songs",
+      description:
+        "Remove every song after the one playing now (the current song keeps playing). To replace the queue with new songs, use `play` instead.",
+      inputSchema: {},
+      annotations: { ...playerChange, destructiveHint: true, idempotentHint: true },
+    },
+    async () => {
+      const sent = await send(userId, { type: "queue", action: "clear" });
+      if (sent.error) return sent.error;
+      if (!sent.answer.queue) return failure("The XMusic tab is running an old version. Ask the listener to reload it.");
+      return queueResult(sent.answer, "Cleared the upcoming songs.");
+    },
   );
 
   register(
