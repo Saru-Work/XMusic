@@ -162,6 +162,7 @@ const TOOL_SCOPES = {
   play_collection: "player:control",
   control_playback: "player:control",
   move_in_queue: "player:control",
+  remove_from_queue: "player:control",
   create_playlist: "library:write",
   add_to_playlist: "library:write",
   remove_from_playlist: "library:write",
@@ -440,6 +441,37 @@ function registerTools(server, { userId, scopes = Object.values(TOOL_SCOPES) }) 
         if (sent.error) return sent.error;
         const intro = target === from ? `"${song.title}" is already there.` : `Moved "${song.title}" to position ${target + 1}.`;
         return queueResult(sent.answer, intro);
+      }),
+  );
+
+  register(
+    "remove_from_queue",
+    {
+      title: "Remove songs from the queue",
+      description:
+        "Take songs out of the listener's queue (by position, id or name from get_queue). The song playing now can't be removed: skip it with control_playback instead.",
+      inputSchema: { items: z.array(queueItem).min(1).max(MAX_PLAY_ITEMS) },
+      annotations: { ...playerChange, destructiveHint: true },
+    },
+    async ({ items }) =>
+      queueCall(async () => {
+        const { queue, error } = await readQueue();
+        if (error) return error;
+        // Find them all before changing anything: positions refer to this queue
+        const picked = new Map(items.map((item) => [findInQueue(queue, item), item]));
+        const playing = picked.has(queue.index) ? queue.songs[queue.index] : null;
+        picked.delete(queue.index);
+        const notes = playing ? [`"${playing.title}" is playing now, so it stays (skip it with control_playback).`] : [];
+        if (!picked.size) return failure(notes.join(" ") || "Nothing to remove.");
+        const songs = [...picked.keys()].sort((a, b) => a - b).map((i) => queue.songs[i]);
+        const sent = await send(userId, { type: "queue", action: "remove", songIds: songs.map((s) => s.id) });
+        if (sent.error) return sent.error;
+        const left = new Set(sent.answer.queue.songs.map((s) => s.id));
+        const removed = songs.filter((s) => !left.has(s.id));
+        const intro = removed.length
+          ? `Removed ${titles(removed.map((s) => s.title))} from the queue.`
+          : "Nothing was removed (the queue changed in the meantime).";
+        return queueResult(sent.answer, [intro, ...notes].join(" "));
       }),
   );
 
