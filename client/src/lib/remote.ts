@@ -2,11 +2,15 @@ import { io, type Socket } from "socket.io-client";
 import { store } from "../store/store";
 import {
   addToQueue,
+  clearUpcoming,
   cycleRepeat,
+  jumpTo,
+  moveInQueue,
   nextSong,
   playNext,
   playQueue,
   prevSong,
+  removeFromQueue,
   setPlaying,
   toggleShuffle,
   type PlayerState,
@@ -39,14 +43,49 @@ type ControlCommand = {
   action: "pause" | "resume" | "toggle" | "next" | "previous" | "shuffle" | "repeat";
   value?: boolean | RepeatMode;
 };
-type Command = PlayCommand | ControlCommand;
+type QueueCommand = {
+  type: "queue";
+  from: string;
+  action: "list" | "move" | "remove" | "clear" | "jump";
+  songId?: string;
+  /** 0-based position to move `songId` to */
+  to?: number;
+  songIds?: string[];
+};
+type Command = PlayCommand | ControlCommand | QueueCommand;
+
+export interface QueueEntry {
+  id: string;
+  title: string;
+  artist: string | null;
+  duration: number;
+  source: string;
+  /** Added by autoplay (song radio), not picked by the listener */
+  autoplay: boolean;
+}
+
+/** The whole queue, for queue commands */
+export interface QueueSnapshot {
+  songs: QueueEntry[];
+  /** 0-based position of the current song, -1 when nothing is loaded */
+  index: number;
+}
 
 type Answer = {
   ok: boolean;
   /** Why it didn't (fully) work, for the caller to explain */
-  reason?: "autoplay_blocked" | "waiting_for_tab" | "nothing_loaded" | "end_of_queue" | "playback_failed" | "error";
+  reason?:
+    | "autoplay_blocked"
+    | "waiting_for_tab"
+    | "nothing_loaded"
+    | "end_of_queue"
+    | "not_in_queue"
+    | "playback_failed"
+    | "error";
   message?: string;
   nowPlaying: NowPlaying;
+  /** Answers to queue commands carry the queue as it is afterwards */
+  queue?: QueueSnapshot;
 };
 
 export interface NowPlaying {
@@ -90,6 +129,23 @@ export function nowPlaying(state: PlayerState = player()): NowPlaying {
     upNext: queue.slice(index + 1, index + 6).map((s) => s.title),
     shuffle: state.shuffle,
     repeat: state.repeat,
+  };
+}
+
+/** Longest queue sent back to the server */
+const MAX_QUEUE_REPORT = 300;
+
+export function queueSnapshot(state: PlayerState = player()): QueueSnapshot {
+  return {
+    songs: state.queue.slice(0, MAX_QUEUE_REPORT).map((song) => ({
+      id: song._id,
+      title: song.title,
+      artist: artistName(song),
+      duration: song.duration,
+      source: song.source ?? "upload",
+      autoplay: song.autoplay === true,
+    })),
+    index: state.song ? state.index : -1,
   };
 }
 
@@ -286,8 +342,69 @@ async function runControl(command: ControlCommand): Promise<Answer> {
   }
 }
 
+async function runQueue(command: QueueCommand): Promise<Answer> {
+  const state = player();
+  const withQueue = (answer: Answer): Answer => ({ ...answer, queue: queueSnapshot() });
+  const done = () => withQueue({ ok: true, nowPlaying: nowPlaying() });
+  const position = (id: string | undefined) => state.queue.findIndex((s) => s._id === id);
+  const notInQueue = () =>
+    withQueue({
+      ok: false,
+      reason: "not_in_queue",
+      message: "That song isn't in the queue any more.",
+      nowPlaying: nowPlaying(),
+    });
+  const toast = (text: string) => store.dispatch(showToast(`${command.from}: ${text}`));
+
+  switch (command.action) {
+    case "list":
+      return done();
+    case "move": {
+      const from = position(command.songId);
+      if (from === -1) return notInQueue();
+      const to = Math.min(command.to ?? from, state.queue.length - 1);
+      if (to !== from) {
+        store.dispatch(moveInQueue({ from, to }));
+        toast(`moved "${state.queue[from].title}" in the queue`);
+      }
+      return done();
+    }
+    case "remove": {
+      // From the back, so earlier positions stay valid; never the current song
+      const positions = (command.songIds ?? [])
+        .map(position)
+        .filter((i) => i !== -1 && i !== state.index)
+        .sort((a, b) => b - a);
+      for (const i of positions) store.dispatch(removeFromQueue(i));
+      if (positions.length) {
+        toast(
+          positions.length === 1
+            ? `removed "${state.queue[positions[0]].title}" from the queue`
+            : `removed ${positions.length} songs from the queue`,
+        );
+      }
+      return done();
+    }
+    case "clear":
+      if (state.queue.length > state.index + 1) {
+        store.dispatch(clearUpcoming());
+        toast("cleared the upcoming songs");
+      }
+      return done();
+    case "jump": {
+      const at = position(command.songId);
+      if (at === -1) return notInQueue();
+      store.dispatch(jumpTo(at));
+      store.dispatch(setPlaying(true));
+      toast(`playing "${state.queue[at].title}"`);
+      return withQueue(await confirmPlaying());
+    }
+  }
+}
+
 async function run(command: Command): Promise<Answer> {
   try {
+    if (command.type === "queue") return await runQueue(command);
     return command.type === "play" ? await runPlay(command) : await runControl(command);
   } catch (err) {
     return {

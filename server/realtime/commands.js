@@ -5,6 +5,9 @@ const PLAY_MODES = ["replace", "next", "append"];
 const CONTROL_ACTIONS = ["pause", "resume", "toggle", "next", "previous", "shuffle", "repeat"];
 const REPEAT_MODES = ["off", "all", "one"];
 const MAX_SONGS = 100;
+// "list" reads the queue; the others change it. Songs are named by id (not
+// position) so a change made in the tab in the meantime can't hit the wrong one.
+const QUEUE_ACTIONS = ["list", "move", "remove", "clear", "jump"];
 
 function invalid(message) {
   const err = new Error(message);
@@ -79,7 +82,34 @@ function validateCommand(body) {
     };
   }
 
-  throw invalid('type must be "play" or "control"');
+  if (body.type === "queue") {
+    const { action } = body;
+    if (!QUEUE_ACTIONS.includes(action)) {
+      throw invalid(`queue action must be one of ${QUEUE_ACTIONS.join(", ")}`);
+    }
+    if (action === "move" || action === "jump") {
+      if (!isText(body.songId)) throw invalid(`${action} needs a songId`);
+    }
+    if (action === "move" && !(Number.isInteger(body.to) && body.to >= 0)) {
+      throw invalid("move needs `to`, a queue position from 0");
+    }
+    if (action === "remove") {
+      if (!Array.isArray(body.songIds) || body.songIds.length === 0 || !body.songIds.every(isText)) {
+        throw invalid("remove needs a non-empty songIds array");
+      }
+      if (body.songIds.length > MAX_SONGS) throw invalid(`remove takes at most ${MAX_SONGS} songs`);
+    }
+    return {
+      type: "queue",
+      from,
+      action,
+      ...((action === "move" || action === "jump") && { songId: body.songId }),
+      ...(action === "move" && { to: body.to }),
+      ...(action === "remove" && { songIds: [...new Set(body.songIds)] }),
+    };
+  }
+
+  throw invalid('type must be "play", "control" or "queue"');
 }
 
 module.exports = { validateCommand };

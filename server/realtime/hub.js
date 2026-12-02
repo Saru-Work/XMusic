@@ -130,7 +130,7 @@ function pickDevice(userId) {
 
 /**
  * Sends an already-validated command to the listener's active tab and
- * resolves with the tab's answer: { ok, reason?, message?, nowPlaying, device }.
+ * resolves with the tab's answer: { ok, reason?, message?, nowPlaying, queue?, device }.
  * Throws RemoteError when no tab is open or it doesn't answer in time.
  */
 async function sendCommand(userId, command, { timeoutMs = COMMAND_TIMEOUT_MS } = {}) {
@@ -150,6 +150,8 @@ async function sendCommand(userId, command, { timeoutMs = COMMAND_TIMEOUT_MS } =
     ...(answer?.reason && { reason: String(answer.reason) }),
     ...(answer?.message && { message: String(answer.message) }),
     nowPlaying: device.nowPlaying,
+    // Queue commands: the whole queue as it is after the change
+    ...(answer?.queue && typeof answer.queue === "object" && { queue: answer.queue }),
     device: publicDevice(device),
   };
 }

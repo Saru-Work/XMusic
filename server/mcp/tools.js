@@ -16,6 +16,7 @@ const {
   youtubeToPlayerSong,
 } = require("./library");
 const library = require("./playlists");
+const { QueueError, findInQueue, targetIndex, describeQueue, queueData } = require("./queue");
 
 const FROM = "ChatGPT";
 const MAX_PLAY_ITEMS = 50;
@@ -137,6 +138,15 @@ const playlistRef = z
 
 const readOnly = { readOnlyHint: true, destructiveHint: false, idempotentHint: true };
 const playerChange = { readOnlyHint: false, destructiveHint: false, idempotentHint: false };
+const queueItem = z
+  .object({
+    position: z.number().int().min(1).nullish().describe("The song's position in the queue (1 = first), as get_queue shows it."),
+    id: z.string().nullish().describe("The song's id from get_queue."),
+    query: z.string().max(200).nullish().describe('Words from the title and / or artist of a song in the queue, e.g. "easy on me".'),
+  })
+  .refine((item) => item.position || item.id || item.query, "Say which song: a position, id or query")
+  .describe("A song that is already in the queue.");
+
 const libraryChange = { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false };
 const libraryRemove = { readOnlyHint: false, destructiveHint: true, idempotentHint: true, openWorldHint: false };
 
@@ -146,10 +156,15 @@ const libraryRemove = { readOnlyHint: false, destructiveHint: true, idempotentHi
 const TOOL_SCOPES = {
   search_music: "music:read",
   get_now_playing: "music:read",
+  get_queue: "music:read",
   list_my_library: "music:read",
   play: "player:control",
   play_collection: "player:control",
   control_playback: "player:control",
+  move_in_queue: "player:control",
+  remove_from_queue: "player:control",
+  skip_to_song: "player:control",
+  clear_queue: "player:control",
   create_playlist: "library:write",
   add_to_playlist: "library:write",
   remove_from_playlist: "library:write",
@@ -244,7 +259,8 @@ function registerTools(server, { userId, scopes = Object.values(TOOL_SCOPES) }) 
         "Play songs in the listener's open XMusic browser tab. Give each song as an `id` (from search_music), a `query` " +
         '("Someone Like You Adele") or a YouTube link; queries match the library first, then the official YouTube upload (from the artist or label; status edits, slowed / lofi versions, covers and re-uploads are never played unless the query asks for that version). ' +
         "If YouTube search is unavailable (daily limit), YouTube links and ids still play, and the result shows each video's real title so you can confirm it's the right one. " +
-        "For a request like \"play some sad songs\", choose 8-15 fitting songs yourself and pass them as queries.",
+        "For a request like \"play some sad songs\", choose 8-15 fitting songs yourself and pass them as queries. " +
+        "For songs already in the queue, use move_in_queue (play one next) or skip_to_song instead of adding them again.",
       inputSchema: {
         items: songItems.min(1).max(MAX_PLAY_ITEMS),
         mode: playMode,
@@ -341,7 +357,8 @@ function registerTools(server, { userId, scopes = Object.values(TOOL_SCOPES) }) 
     "get_now_playing",
     {
       title: "What's playing",
-      description: "What the listener's XMusic tab is playing right now, plus the next few songs and shuffle / repeat.",
+      description:
+        "What the listener's XMusic tab is playing right now, plus the next few songs and shuffle / repeat. For the whole queue with positions, use get_queue.",
       inputSchema: {},
       annotations: readOnly,
     },
@@ -349,6 +366,155 @@ function registerTools(server, { userId, scopes = Object.values(TOOL_SCOPES) }) 
       const device = pickDevice(userId);
       if (!device) return failure("No XMusic tab is open. Open XMusic in the browser and log in.");
       return result(describeNowPlaying(device.nowPlaying), { nowPlaying: device.nowPlaying, device: device.label });
+    },
+  );
+
+  // ---- the play queue in the listener's tab -------------------------------
+
+  /** Asks the tab for its queue: { queue } or { error } */
+  async function readQueue() {
+    const { answer, error } = await send(userId, { type: "queue", action: "list" });
+    if (error) return { error };
+    if (!answer.queue) return { error: failure("The XMusic tab is running an old version. Ask the listener to reload it.") };
+    return { queue: answer.queue };
+  }
+
+  /** Tool output for a queue command's answer */
+  function queueResult(answer, intro) {
+    const parts = [intro];
+    if (!answer.ok) parts.push(answer.reason === "not_in_queue" ? answer.message : explainProblem(answer));
+    parts.push(describeQueue(answer.queue));
+    return result(parts.filter(Boolean).join(" "), {
+      ok: answer.ok,
+      ...(answer.reason && { reason: answer.reason }),
+      ...queueData(answer.queue),
+    });
+  }
+
+  /** Runs a queue tool; QueueErrors (song not found, ambiguous) become tool errors */
+  async function queueCall(fn) {
+    try {
+      return await fn();
+    } catch (err) {
+      if (err instanceof QueueError) return failure(err.message);
+      throw err;
+    }
+  }
+
+  register(
+    "get_queue",
+    {
+      title: "Show the queue",
+      description:
+        "The listener's whole play queue with positions: songs already played, the one playing and everything coming up " +
+        "(songs marked autoplay were added by song radio). Positions and ids can be passed to move_in_queue, remove_from_queue and skip_to_song.",
+      inputSchema: {},
+      annotations: readOnly,
+    },
+    async () => {
+      const { queue, error } = await readQueue();
+      if (error) return error;
+      return queueResult({ ok: true, queue }, "");
+    },
+  );
+
+  register(
+    "move_in_queue",
+    {
+      title: "Move a song in the queue",
+      description:
+        'Move a song that is already in the queue: to play "next" (right after the current song), "last" (after the songs the listener picked, before autoplay ones) or to a position. ' +
+        "To add a new song, use `play` with mode \"next\" or \"append\" instead.",
+      inputSchema: {
+        item: queueItem,
+        to: z
+          .union([z.enum(["next", "last"]), z.number().int().min(1)])
+          .describe('"next", "last" or a position (1 = first).'),
+      },
+      annotations: playerChange,
+    },
+    async ({ item, to }) =>
+      queueCall(async () => {
+        const { queue, error } = await readQueue();
+        if (error) return error;
+        const from = findInQueue(queue, item);
+        const song = queue.songs[from];
+        if (from === queue.index && to === "next") return failure(`"${song.title}" is the song playing now.`);
+        const target = targetIndex(queue, from, to);
+        const sent = await send(userId, { type: "queue", action: "move", songId: song.id, to: target });
+        if (sent.error) return sent.error;
+        const intro = target === from ? `"${song.title}" is already there.` : `Moved "${song.title}" to position ${target + 1}.`;
+        return queueResult(sent.answer, intro);
+      }),
+  );
+
+  register(
+    "remove_from_queue",
+    {
+      title: "Remove songs from the queue",
+      description:
+        "Take songs out of the listener's queue (by position, id or name from get_queue). The song playing now can't be removed: skip it with control_playback instead.",
+      inputSchema: { items: z.array(queueItem).min(1).max(MAX_PLAY_ITEMS) },
+      annotations: { ...playerChange, destructiveHint: true },
+    },
+    async ({ items }) =>
+      queueCall(async () => {
+        const { queue, error } = await readQueue();
+        if (error) return error;
+        // Find them all before changing anything: positions refer to this queue
+        const picked = new Map(items.map((item) => [findInQueue(queue, item), item]));
+        const playing = picked.has(queue.index) ? queue.songs[queue.index] : null;
+        picked.delete(queue.index);
+        const notes = playing ? [`"${playing.title}" is playing now, so it stays (skip it with control_playback).`] : [];
+        if (!picked.size) return failure(notes.join(" ") || "Nothing to remove.");
+        const songs = [...picked.keys()].sort((a, b) => a - b).map((i) => queue.songs[i]);
+        const sent = await send(userId, { type: "queue", action: "remove", songIds: songs.map((s) => s.id) });
+        if (sent.error) return sent.error;
+        const left = new Set(sent.answer.queue.songs.map((s) => s.id));
+        const removed = songs.filter((s) => !left.has(s.id));
+        const intro = removed.length
+          ? `Removed ${titles(removed.map((s) => s.title))} from the queue.`
+          : "Nothing was removed (the queue changed in the meantime).";
+        return queueResult(sent.answer, [intro, ...notes].join(" "));
+      }),
+  );
+
+  register(
+    "skip_to_song",
+    {
+      title: "Skip to a song in the queue",
+      description:
+        "Start playing a song that is already in the queue (by position, id or name from get_queue), keeping the rest of the queue as it is. " +
+        "Songs between the current one and it count as played; to keep them for later, move the song to play next with move_in_queue and skip once instead.",
+      inputSchema: { item: queueItem },
+      annotations: playerChange,
+    },
+    async ({ item }) =>
+      queueCall(async () => {
+        const { queue, error } = await readQueue();
+        if (error) return error;
+        const song = queue.songs[findInQueue(queue, item)];
+        const sent = await send(userId, { type: "queue", action: "jump", songId: song.id });
+        if (sent.error) return sent.error;
+        const held = HELD.includes(sent.answer.reason);
+        return queueResult(sent.answer, held ? `Skipped to "${song.title}".` : sent.answer.ok ? `Now playing "${song.title}".` : "");
+      }),
+  );
+
+  register(
+    "clear_queue",
+    {
+      title: "Clear the upcoming songs",
+      description:
+        "Remove every song after the one playing now (the current song keeps playing). To replace the queue with new songs, use `play` instead.",
+      inputSchema: {},
+      annotations: { ...playerChange, destructiveHint: true, idempotentHint: true },
+    },
+    async () => {
+      const sent = await send(userId, { type: "queue", action: "clear" });
+      if (sent.error) return sent.error;
+      if (!sent.answer.queue) return failure("The XMusic tab is running an old version. Ask the listener to reload it.");
+      return queueResult(sent.answer, "Cleared the upcoming songs.");
     },
   );
 
