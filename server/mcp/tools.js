@@ -16,6 +16,7 @@ const {
   youtubeToPlayerSong,
 } = require("./library");
 const library = require("./playlists");
+const { QueueError, findInQueue, describeQueue, queueData } = require("./queue");
 
 const FROM = "ChatGPT";
 const MAX_PLAY_ITEMS = 50;
@@ -137,6 +138,15 @@ const playlistRef = z
 
 const readOnly = { readOnlyHint: true, destructiveHint: false, idempotentHint: true };
 const playerChange = { readOnlyHint: false, destructiveHint: false, idempotentHint: false };
+const queueItem = z
+  .object({
+    position: z.number().int().min(1).nullish().describe("The song's position in the queue (1 = first), as get_queue shows it."),
+    id: z.string().nullish().describe("The song's id from get_queue."),
+    query: z.string().max(200).nullish().describe('Words from the title and / or artist of a song in the queue, e.g. "easy on me".'),
+  })
+  .refine((item) => item.position || item.id || item.query, "Say which song: a position, id or query")
+  .describe("A song that is already in the queue.");
+
 const libraryChange = { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false };
 const libraryRemove = { readOnlyHint: false, destructiveHint: true, idempotentHint: true, openWorldHint: false };
 
@@ -146,6 +156,7 @@ const libraryRemove = { readOnlyHint: false, destructiveHint: true, idempotentHi
 const TOOL_SCOPES = {
   search_music: "music:read",
   get_now_playing: "music:read",
+  get_queue: "music:read",
   list_my_library: "music:read",
   play: "player:control",
   play_collection: "player:control",
@@ -349,6 +360,55 @@ function registerTools(server, { userId, scopes = Object.values(TOOL_SCOPES) }) 
       const device = pickDevice(userId);
       if (!device) return failure("No XMusic tab is open. Open XMusic in the browser and log in.");
       return result(describeNowPlaying(device.nowPlaying), { nowPlaying: device.nowPlaying, device: device.label });
+    },
+  );
+
+  // ---- the play queue in the listener's tab -------------------------------
+
+  /** Asks the tab for its queue: { queue } or { error } */
+  async function readQueue() {
+    const { answer, error } = await send(userId, { type: "queue", action: "list" });
+    if (error) return { error };
+    if (!answer.queue) return { error: failure("The XMusic tab is running an old version. Ask the listener to reload it.") };
+    return { queue: answer.queue };
+  }
+
+  /** Tool output for a queue command's answer */
+  function queueResult(answer, intro) {
+    const parts = [intro];
+    if (!answer.ok) parts.push(answer.reason === "not_in_queue" ? answer.message : explainProblem(answer));
+    parts.push(describeQueue(answer.queue));
+    return result(parts.filter(Boolean).join(" "), {
+      ok: answer.ok,
+      ...(answer.reason && { reason: answer.reason }),
+      ...queueData(answer.queue),
+    });
+  }
+
+  /** Runs a queue tool; QueueErrors (song not found, ambiguous) become tool errors */
+  async function queueCall(fn) {
+    try {
+      return await fn();
+    } catch (err) {
+      if (err instanceof QueueError) return failure(err.message);
+      throw err;
+    }
+  }
+
+  register(
+    "get_queue",
+    {
+      title: "Show the queue",
+      description:
+        "The listener's whole play queue with positions: songs already played, the one playing and everything coming up " +
+        "(songs marked autoplay were added by song radio). Positions and ids can be passed to move_in_queue, remove_from_queue and skip_to_song.",
+      inputSchema: {},
+      annotations: readOnly,
+    },
+    async () => {
+      const { queue, error } = await readQueue();
+      if (error) return error;
+      return queueResult({ ok: true, queue }, "");
     },
   );
 
