@@ -259,7 +259,8 @@ function registerTools(server, { userId, scopes = Object.values(TOOL_SCOPES) }) 
         "Play songs in the listener's open XMusic browser tab. Give each song as an `id` (from search_music), a `query` " +
         '("Someone Like You Adele") or a YouTube link; queries match the library first, then the official YouTube upload (from the artist or label; status edits, slowed / lofi versions, covers and re-uploads are never played unless the query asks for that version). ' +
         "If YouTube search is unavailable (daily limit), YouTube links and ids still play, and the result shows each video's real title so you can confirm it's the right one. " +
-        "For a request like \"play some sad songs\", choose 8-15 fitting songs yourself and pass them as queries.",
+        "For a request like \"play some sad songs\", choose 8-15 fitting songs yourself and pass them as queries. " +
+        "For songs already in the queue, use move_in_queue (play one next) or skip_to_song instead of adding them again.",
       inputSchema: {
         items: songItems.min(1).max(MAX_PLAY_ITEMS),
         mode: playMode,
@@ -356,7 +357,8 @@ function registerTools(server, { userId, scopes = Object.values(TOOL_SCOPES) }) 
     "get_now_playing",
     {
       title: "What's playing",
-      description: "What the listener's XMusic tab is playing right now, plus the next few songs and shuffle / repeat.",
+      description:
+        "What the listener's XMusic tab is playing right now, plus the next few songs and shuffle / repeat. For the whole queue with positions, use get_queue.",
       inputSchema: {},
       annotations: readOnly,
     },
