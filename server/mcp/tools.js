@@ -16,7 +16,7 @@ const {
   youtubeToPlayerSong,
 } = require("./library");
 const library = require("./playlists");
-const { QueueError, findInQueue, describeQueue, queueData } = require("./queue");
+const { QueueError, findInQueue, targetIndex, describeQueue, queueData, line } = require("./queue");
 
 const FROM = "ChatGPT";
 const MAX_PLAY_ITEMS = 50;
@@ -161,6 +161,7 @@ const TOOL_SCOPES = {
   play: "player:control",
   play_collection: "player:control",
   control_playback: "player:control",
+  move_in_queue: "player:control",
   create_playlist: "library:write",
   add_to_playlist: "library:write",
   remove_from_playlist: "library:write",
@@ -410,6 +411,36 @@ function registerTools(server, { userId, scopes = Object.values(TOOL_SCOPES) }) 
       if (error) return error;
       return queueResult({ ok: true, queue }, "");
     },
+  );
+
+  register(
+    "move_in_queue",
+    {
+      title: "Move a song in the queue",
+      description:
+        'Move a song that is already in the queue: to play "next" (right after the current song), "last" (after the songs the listener picked, before autoplay ones) or to a position. ' +
+        "To add a new song, use `play` with mode \"next\" or \"append\" instead.",
+      inputSchema: {
+        item: queueItem,
+        to: z
+          .union([z.enum(["next", "last"]), z.number().int().min(1)])
+          .describe('"next", "last" or a position (1 = first).'),
+      },
+      annotations: playerChange,
+    },
+    async ({ item, to }) =>
+      queueCall(async () => {
+        const { queue, error } = await readQueue();
+        if (error) return error;
+        const from = findInQueue(queue, item);
+        const song = queue.songs[from];
+        if (from === queue.index && to === "next") return failure(`"${song.title}" is the song playing now.`);
+        const target = targetIndex(queue, from, to);
+        const sent = await send(userId, { type: "queue", action: "move", songId: song.id, to: target });
+        if (sent.error) return sent.error;
+        const intro = target === from ? `"${song.title}" is already there.` : `Moved "${song.title}" to position ${target + 1}.`;
+        return queueResult(sent.answer, intro);
+      }),
   );
 
   register(
