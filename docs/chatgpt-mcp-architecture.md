@@ -69,6 +69,11 @@ and play.
 | `play(items[], mode?, shuffle?)` | write | Play songs. `items` = any mix of `{id}` (library id or `yt:<videoId>`) or `{query: "Someone Like You Adele"}` (server resolves). `mode` = `replace` (default) \| `next` \| `append`. |
 | `control_playback(action)` | write | `pause`, `resume`, `next`, `previous`, `shuffle_on/off`, `repeat_off/all/one`. (Seek and volume later: they live in the Player component, not Redux.) |
 | `get_now_playing()` | read-only | Current song, queue preview, playing/paused — reported by the browser. |
+| `get_queue()` | read-only | The whole queue from the tab, with 1-based positions, ids, the current song and which songs autoplay added. |
+| `move_in_queue(item, to)` | write | Move a queued song to `"next"`, `"last"` (after the listener's songs, before autoplay ones) or a position. |
+| `remove_from_queue(items[])` | write (destructive) | Take songs out of the queue; the playing song stays (skip it instead). |
+| `skip_to_song(item)` | write | Jump to a queued song and play it. |
+| `clear_queue()` | write (destructive) | Drop everything after the current song. |
 | `list_my_library(kind)` | read-only | `playlists` \| `liked` for the logged-in user. |
 | `play_collection(type, id, shuffle?)` | write | Play a playlist, album, artist, or liked songs. |
 | `create_playlist(title, description?, items[]?, play?, shuffle?)` | library | New playlist in the listener's library, optionally filled (items as in `play`) and started. |
@@ -127,7 +132,12 @@ search works without YouTube.
 ```
 { id, type: "play",    songs: SongType[], mode, shuffle }
 { id, type: "control", action, value }
+{ id, type: "queue",   action: "list" | "move" | "remove" | "clear" | "jump", songId?, to?, songIds? }
 ```
+Queue commands name songs by **id**, not position: the server reads the queue first
+(`list`), resolves the listener's words to a song (`server/mcp/queue.js`), then sends its
+id, so a change made in the tab in between can't hit the wrong song. Their ack carries the
+whole queue afterwards (`queue: { songs, index }`).
 Ack (browser → server): `{ id, ok: true, nowPlaying }` or
 `{ id, ok: false, reason: "autoplay_blocked" | "not_found" | ... }`.
 
@@ -140,6 +150,8 @@ State push (browser → server, debounced): `nowPlaying` whenever `store.subscri
 - Maps commands to **existing** Redux actions — no new player logic:
   - `play/replace` → the action that starts a list (as `Suggestions`/`Song` do today)
   - `play/next` → `playNext`, `play/append` → `addToQueue`
+  - `queue/move` → `moveInQueue`, `queue/remove` → `removeFromQueue`,
+    `queue/clear` → `clearUpcoming`, `queue/jump` → `jumpTo`
   - `pause/resume` → `setPlaying`, `next` → `nextSong`, `previous` → `prevSong`,
     shuffle/repeat → existing reducers, seek → engine handle
 - Small UI cue: toast "Playing from ChatGPT" via `toastSlice`, and a "Connected to ChatGPT"

@@ -98,6 +98,7 @@ You need an XMusic account and a ChatGPT plan that allows custom apps
    - *"Play some 2000s Tamil melodies"*
    - *"Make me a workout playlist and play it on shuffle"*
    - *"Add this song to my road trip playlist"*, *"Skip"*, *"What's playing?"*
+   - *"What's in my queue?"*, *"Play Skyfall next"*, *"Remove the Weeknd songs from the queue"*
 
 ### What ChatGPT can do
 
@@ -105,12 +106,12 @@ Grouped by the permissions you approve on the connect page:
 
 | Permission | Lets ChatGPT | Tools |
 |---|---|---|
-| `music:read` | Search your library and YouTube, see what's playing, list your playlists and liked songs | `search_music`, `get_now_playing`, `list_my_library` |
-| `player:control` | Play songs, albums, artists, playlists or liked songs; pause, skip, shuffle, repeat | `play`, `play_collection`, `control_playback` |
+| `music:read` | Search your library and YouTube, see what's playing and the queue, list your playlists and liked songs | `search_music`, `get_now_playing`, `get_queue`, `list_my_library` |
+| `player:control` | Play songs, albums, artists, playlists or liked songs; pause, skip, shuffle, repeat; reorder, remove, skip to or clear queued songs | `play`, `play_collection`, `control_playback`, `move_in_queue`, `remove_from_queue`, `skip_to_song`, `clear_queue` |
 | `library:write` | Create and edit your playlists and liked songs | `create_playlist`, `add_to_playlist`, `remove_from_playlist`, `move_in_playlist`, `get_playlist`, `update_playlist`, `delete_playlist`, `like_songs`, `unlike_songs` |
 
-ChatGPT can only change your own playlists. Removing songs and deleting a
-playlist are marked as destructive, so ChatGPT normally asks you first. To disconnect it, use **Connected apps**
+ChatGPT can only change your own playlists. Removing songs (from a playlist
+or the queue), clearing the queue and deleting a playlist are marked as destructive, so ChatGPT normally asks you first. To disconnect it, use **Connected apps**
 (`/connected-apps`) in XMusic.
 
 An app connected before a permission existed (for example `library:write`)
