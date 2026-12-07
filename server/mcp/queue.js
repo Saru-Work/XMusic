@@ -2,6 +2,8 @@
 // comes from the open tab (a snapshot: { songs: [{ id, title, artist, autoplay, ... }], index })
 // and songs are picked by position (1 = first), id or a query.
 
+const { YOUTUBE_PREFIX, getSongs, youtubeToPlayerSong } = require("./library");
+
 /** A problem to report to the model as is */
 class QueueError extends Error {}
 
@@ -117,4 +119,31 @@ function queueData(queue) {
   };
 }
 
-module.exports = { QueueError, findInQueue, targetIndex, describeQueue, queueData, line };
+const QUEUE_PARTS = ["all", "played", "upcoming"];
+
+/**
+ * The queue's songs to save in a playlist, in queue order: "all", the ones
+ * "played" so far (up to and including the current one) or the current and
+ * "upcoming" ones. Autoplay songs only with `includeAutoplay`.
+ * -> player songs; library songs that are gone are left out.
+ */
+async function queueSongs(queue, { part = "all", includeAutoplay = false } = {}) {
+  if (!QUEUE_PARTS.includes(part)) throw new QueueError(`Pick one of ${QUEUE_PARTS.join(", ")} from the queue.`);
+  const current = Math.max(queue.index, 0);
+  const picked = queue.songs.filter((song, i) => {
+    if (song.autoplay && !includeAutoplay) return false;
+    if (part === "played") return i <= current;
+    if (part === "upcoming") return i >= current;
+    return true;
+  });
+  const library = await getSongs(picked.map((song) => song.id).filter((id) => !id.startsWith(YOUTUBE_PREFIX)));
+  return picked
+    .map((song) => {
+      if (!song.id.startsWith(YOUTUBE_PREFIX)) return library.get(song.id);
+      const videoId = song.id.slice(YOUTUBE_PREFIX.length);
+      return youtubeToPlayerSong({ videoId, title: song.title, channel: song.artist, duration: song.duration });
+    })
+    .filter(Boolean);
+}
+
+module.exports = { QueueError, findInQueue, targetIndex, describeQueue, queueData, line, queueSongs, QUEUE_PARTS };
