@@ -63,6 +63,9 @@ all from ChatGPT.
 - Say *"make me a 2000s Tamil playlist"*: it saves the playlist to your
   library and can start it. It can also add, remove or move songs, rename or
   delete playlists, and like or unlike songs; your open tab updates right away
+- Say *"save this queue as a playlist"* or *"make a playlist of my most played
+  songs this month"*: it builds the playlist from your play queue or your
+  listening history
 - Pause, skip, shuffle, repeat and "what's playing?" from the chat
 - See and disconnect connected apps on the **Connected apps** page
 - `npm run remote` controls your open tab from the terminal
@@ -98,6 +101,7 @@ You need an XMusic account and a ChatGPT plan that allows custom apps
    - *"Play some 2000s Tamil melodies"*
    - *"Make me a workout playlist and play it on shuffle"*
    - *"Add this song to my road trip playlist"*, *"Skip"*, *"What's playing?"*
+   - *"Save what's in my queue as a playlist called Late night"*
    - *"What's in my queue?"*, *"Play Skyfall next"*, *"Remove the Weeknd songs from the queue"*
 
 ### What ChatGPT can do

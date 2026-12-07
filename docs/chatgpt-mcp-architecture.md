@@ -76,7 +76,7 @@ and play.
 | `clear_queue()` | write (destructive) | Drop everything after the current song. |
 | `list_my_library(kind)` | read-only | `playlists` \| `liked` for the logged-in user. |
 | `play_collection(type, id, shuffle?)` | write | Play a playlist, album, artist, or liked songs. |
-| `create_playlist(title, description?, items[]?, play?, shuffle?)` | library | New playlist in the listener's library, optionally filled (items as in `play`) and started. |
+| `create_playlist(title, description?, items[]?, from_queue?, include_autoplay?, from_history?, play?, shuffle?)` | library | New playlist in the listener's library, optionally filled and started. Songs come from `from_queue` (`all` / `played` / `upcoming` of the tab's queue, read with a `queue` `list` command; autoplay songs only with `include_autoplay`), then `from_history` (`{ since, until?, order: recent \| most_played, limit?, include_skipped? }`, from the `Play` records; plays skipped in the first 30 s don't count), then `items` (as in `play`); each song once, up to 500. Nothing is created when the queue or history gives no songs. |
 | `add_to_playlist(playlist, items[])` | library | Append songs; ones already in it are skipped. |
 | `remove_from_playlist(playlist, items[])` | library (destructive) | Remove by song id or by a query matched against the playlist; an ambiguous query removes nothing and lists the matches. |
 | `move_in_playlist(playlist, item, position)` | library | Move one song (by id or query) to a 1-based position; fails if the playlist changed meanwhile. |
