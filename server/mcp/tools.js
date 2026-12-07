@@ -16,7 +16,8 @@ const {
   youtubeToPlayerSong,
 } = require("./library");
 const library = require("./playlists");
-const { QueueError, findInQueue, targetIndex, describeQueue, queueData } = require("./queue");
+const { QueueError, findInQueue, targetIndex, describeQueue, queueData, queueSongs, QUEUE_PARTS } = require("./queue");
+const { HistoryError, historySongs } = require("./history");
 
 const FROM = "ChatGPT";
 const MAX_PLAY_ITEMS = 50;
@@ -553,24 +554,85 @@ function registerTools(server, { userId, scopes = Object.values(TOOL_SCOPES) }) 
         "Create a new playlist in the listener's XMusic library, optionally filled with songs right away. " +
         'Songs are given like in `play` (ids from search_music, or queries like "Title Artist"; YouTube results are saved too). ' +
         'For a request like "make me a workout playlist", pick 15-30 fitting songs yourself and pass them as queries. ' +
-        "Set `play` to also start it in the listener's XMusic tab.",
+        "Set `play` to also start it in the listener's XMusic tab. " +
+        'To save what they are listening to ("save this queue as a playlist"), set `from_queue`; ' +
+        'to make one from what they listened to ("a playlist of what I played this week", "my most played this month"), set `from_history`. ' +
+        "Songs from the queue come first, then from history, then `items`; each song is saved once.",
       inputSchema: {
         title: z.string().min(1).max(100).describe("The playlist's name."),
         description: z.string().max(300).nullish().describe("A short description shown on the playlist page."),
         items: songItems.max(MAX_PLAY_ITEMS).nullish().describe("Songs to put in it, in order."),
+        from_queue: z
+          .enum(QUEUE_PARTS)
+          .nullish()
+          .describe(
+            'Fill it from the play queue in the listener\'s tab: "all" of it, the songs "played" so far (up to the current one) or the current and "upcoming" ones.',
+          ),
+        include_autoplay: z
+          .boolean()
+          .nullish()
+          .describe("With from_queue: also save the songs song radio added (default false: only songs the listener picked)."),
+        from_history: z
+          .object({
+            since: z
+              .string()
+              .describe('Start of the period, as an ISO date or date-time with the listener\'s time zone, e.g. "2026-12-01" or "2026-12-07T18:00:00+05:30".'),
+            until: z.string().nullish().describe("End of the period (not included), same format. Default: now."),
+            order: z
+              .enum(["recent", "most_played"])
+              .nullish()
+              .describe('"recent": last played first (default); "most_played": most played first.'),
+            limit: z.number().int().min(1).max(library.MAX_PLAYLIST_SONGS).nullish().describe("Most songs to take (default 50)."),
+            include_skipped: z.boolean().nullish().describe("Also take songs that were skipped in the first seconds (default false)."),
+          })
+          .nullish()
+          .describe("Fill it from the listener's listening history in a period; each song once."),
         play: z.boolean().nullish().describe("Also start playing it now (default false)."),
         shuffle,
       },
       annotations: { ...libraryChange, openWorldHint: true },
     },
-    async ({ title, description, items, play, shuffle: shuffleOn }) =>
+    async ({ title, description, items, from_queue, include_autoplay, from_history, play, shuffle: shuffleOn }) =>
       libraryCall(async () => {
-        const { songs, missing } = items?.length ? await resolveItems(items) : { songs: [], missing: [] };
+        const sources = [];
+        if (from_queue) {
+          const { queue, error } = await readQueue();
+          if (error) return error;
+          const fromQueue = await queueSongs(queue, { part: from_queue, includeAutoplay: include_autoplay ?? false });
+          sources.push({ songs: fromQueue, empty: `There are no ${from_queue === "all" ? "" : `${from_queue} `}songs in the queue to save.` });
+        }
+        if (from_history) {
+          let found;
+          try {
+            found = await historySongs(userId, {
+              since: from_history.since,
+              until: from_history.until,
+              order: from_history.order ?? "recent",
+              limit: from_history.limit ?? 50,
+              includeSkipped: from_history.include_skipped ?? false,
+            });
+          } catch (err) {
+            if (err instanceof HistoryError) return failure(err.message);
+            throw err;
+          }
+          sources.push({ songs: found.songs, empty: "The listener didn't listen to anything in that period." });
+        }
+        const { songs: picked, missing } = items?.length ? await resolveItems(items) : { songs: [], missing: [] };
+        sources.push({ songs: picked });
+
+        const seen = new Set();
+        const all = sources.flatMap((s) => s.songs).filter((song) => !seen.has(song._id) && seen.add(song._id));
+        if ((from_queue || from_history) && !all.length) {
+          return failure(`Nothing to save, so no playlist was created. ${sources.map((s) => s.empty).filter(Boolean).join(" ")}`);
+        }
+        const songs = all.slice(0, library.MAX_PLAYLIST_SONGS);
+
         const made = await library.createPlaylist(userId, { title, description, songs });
         changed({ kind: "playlists", playlistId: made.playlist.id });
         const parts = [
           `Created the playlist "${made.playlist.title}" (id ${made.playlist.id}) with ${made.playlist.songCount} song${made.playlist.songCount === 1 ? "" : "s"}.`,
         ];
+        if (all.length > songs.length) parts.push(`${all.length - songs.length} more didn't fit (playlists hold up to ${library.MAX_PLAYLIST_SONGS}).`);
         if (made.failed.length) parts.push(`Couldn't save: ${titles(made.failed)}.`);
         const data = { playlist: made.playlist, ...(missing.length && { missing: missing.map((m) => ({ ...m.item, reason: m.reason })) }) };
 
@@ -578,7 +640,10 @@ function registerTools(server, { userId, scopes = Object.values(TOOL_SCOPES) }) 
           if (!canPlay) {
             parts.push("It can't be started from here: this app isn't allowed to control playback.");
           } else {
-            const { answer, error } = await send(userId, { type: "play", songs, mode: "replace", shuffle: shuffleOn ?? undefined });
+            // The player takes at most this many songs in one go
+            const toPlay = songs.slice(0, MAX_COLLECTION_SONGS);
+            if (toPlay.length < songs.length) parts.push(`Started its first ${toPlay.length} songs.`);
+            const { answer, error } = await send(userId, { type: "play", songs: toPlay, mode: "replace", shuffle: shuffleOn ?? undefined });
             if (error) parts.push(`It wasn't started: ${error.content[0].text}`);
             else {
               if (!answer.ok) parts.push(explainProblem(answer));
