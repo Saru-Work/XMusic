@@ -18,6 +18,7 @@ const {
 const library = require("./playlists");
 const { QueueError, findInQueue, targetIndex, describeQueue, queueData, queueSongs, QUEUE_PARTS } = require("./queue");
 const { HistoryError, historySongs } = require("./history");
+const { getTasteProfile } = require("./taste");
 
 const FROM = "ChatGPT";
 const MAX_PLAY_ITEMS = 50;
@@ -159,6 +160,7 @@ const TOOL_SCOPES = {
   get_now_playing: "music:read",
   get_queue: "music:read",
   list_my_library: "music:read",
+  get_taste_profile: "music:read",
   play: "player:control",
   play_collection: "player:control",
   control_playback: "player:control",
@@ -367,6 +369,56 @@ function registerTools(server, { userId, scopes = Object.values(TOOL_SCOPES) }) 
       const device = pickDevice(userId);
       if (!device) return failure("No XMusic tab is open. Open XMusic in the browser and log in.");
       return result(describeNowPlaying(device.nowPlaying), { nowPlaying: device.nowPlaying, device: device.label });
+    },
+  );
+
+  register(
+    "get_taste_profile",
+    {
+      title: "Get listening taste profile",
+      description:
+        "Summarize the listener's recent listening habits: top songs, top artists/channels, frequently skipped tracks " +
+        "(to avoid recommending), completion rate, total listening minutes, and peak time of day. " +
+        "Use this before picking songs for open-ended requests like \"play something I'd like\" or \"be my DJ\".",
+      inputSchema: {
+        days: z.number().int().min(1).max(365).nullish().describe("How many days of history to analyze (default 30)."),
+        limit: z.number().int().min(1).max(25).nullish().describe("Max songs/artists per list (default 10)."),
+        utc_offset_minutes: z
+          .number()
+          .int()
+          .min(-720)
+          .max(840)
+          .nullish()
+          .describe("Listener's timezone offset from UTC in minutes (e.g. 330 for +05:30) for accurate time-of-day buckets."),
+      },
+      annotations: readOnly,
+    },
+    async ({ days, limit, utc_offset_minutes }) => {
+      const profile = await getTasteProfile(userId, {
+        days: days ?? undefined,
+        limit: limit ?? undefined,
+        utcOffsetMinutes: utc_offset_minutes ?? undefined,
+      });
+      if (!profile.summary.totalPlays) {
+        return result(`No listening history found in the last ${profile.days} days.`, profile);
+      }
+      const { summary, topArtists, topSongs, frequentlySkipped } = profile;
+      const parts = [
+        `Last ${profile.days} days: ${summary.totalPlays} plays (${summary.totalMinutes} min, ${summary.completionRate}% completed).`,
+      ];
+      if (topArtists.length) {
+        parts.push(`Top artists: ${topArtists.slice(0, 5).map((a) => `${a.name} (${a.plays})`).join(", ")}.`);
+      }
+      if (topSongs.length) {
+        parts.push(`Top songs: ${titles(topSongs.map((s) => s.title))}.`);
+      }
+      if (frequentlySkipped.length) {
+        parts.push(`Frequently skipped: ${titles(frequentlySkipped.map((s) => s.title))}.`);
+      }
+      if (summary.peakTimeOfDay) {
+        parts.push(`Peak listening time: ${summary.peakTimeOfDay.replace("_", " ")}.`);
+      }
+      return result(`${parts.join(" ")}\n${JSON.stringify(profile)}`, profile);
     },
   );
 
