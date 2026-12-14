@@ -19,6 +19,7 @@ const library = require("./playlists");
 const { QueueError, findInQueue, targetIndex, describeQueue, queueData, queueSongs, QUEUE_PARTS } = require("./queue");
 const { HistoryError, historySongs } = require("./history");
 const { getTasteProfile } = require("./taste");
+const { getRadioRecommendations, discoverCatalog } = require("./discover");
 
 const FROM = "ChatGPT";
 const MAX_PLAY_ITEMS = 50;
@@ -161,6 +162,8 @@ const TOOL_SCOPES = {
   get_queue: "music:read",
   list_my_library: "music:read",
   get_taste_profile: "music:read",
+  get_radio: "music:read",
+  discover_music: "music:read",
   play: "player:control",
   play_collection: "player:control",
   control_playback: "player:control",
@@ -419,6 +422,71 @@ function registerTools(server, { userId, scopes = Object.values(TOOL_SCOPES) }) 
         parts.push(`Peak listening time: ${summary.peakTimeOfDay.replace("_", " ")}.`);
       }
       return result(`${parts.join(" ")}\n${JSON.stringify(profile)}`, profile);
+    },
+  );
+
+  register(
+    "get_radio",
+    {
+      title: "Get song radio recommendations",
+      description:
+        "Get similar songs from XMusic's song radio engine (same artist/album, co-liked playlists, " +
+        "songs you played after them, and official YouTube fallback). Pass seed songs, or leave `items` empty " +
+        "to base radio on what's playing now (or your recent history). Returned song ids can be passed to `play` or `add_to_playlist`.",
+      inputSchema: {
+        items: songItems.max(5).nullish().describe("Seed songs (ids, queries, or YouTube links). Leave empty to use the current or most recent song."),
+        exclude: z.array(z.string().max(64)).max(100).nullish().describe("Song ids or yt:<videoId> keys to exclude."),
+        limit: z.number().int().min(1).max(20).nullish().describe("Max songs to return (default 10)."),
+      },
+      annotations: { ...readOnly, openWorldHint: true },
+    },
+    async ({ items, exclude, limit }) => {
+      const radio = await getRadioRecommendations(userId, {
+        items: items ?? undefined,
+        exclude: exclude ?? undefined,
+        limit: limit ?? undefined,
+      });
+      if (!radio.seeds.length) {
+        return failure("No seed songs found (pass `items`, play a song in XMusic, or listen to something first)." + missingText(radio.missing));
+      }
+      if (!radio.songs.length) {
+        return result(`No radio recommendations found based on ${titles(radio.seeds.map((s) => s.title))}.${missingText(radio.missing)}`, radio);
+      }
+      return result(
+        `Found ${radio.songs.length} radio songs based on ${titles(radio.seeds.map((s) => s.title))} (${radio.source}): ${titles(radio.songs.map((s) => s.title))}.${missingText(radio.missing)}\n${JSON.stringify(radio)}`,
+        radio,
+      );
+    },
+  );
+
+  register(
+    "discover_music",
+    {
+      title: "Discover fresh music",
+      description:
+        "Browse random fresh songs, albums, and playlists from XMusic's catalog, plus trending music, albums, and playlists from YouTube. " +
+        "Great for open-ended discovery when you want to recommend something new without searching a specific title.",
+      inputSchema: {
+        limit: z.number().int().min(1).max(15).nullish().describe("Max items per section (default 8)."),
+        include_youtube: z.boolean().nullish().describe("Also fetch trending YouTube music, albums, and playlists (default true)."),
+      },
+      annotations: { ...readOnly, openWorldHint: true },
+    },
+    async ({ limit, include_youtube }) => {
+      const data = await discoverCatalog(userId, {
+        limit: limit ?? undefined,
+        includeYouTube: include_youtube ?? true,
+      });
+      const counts = [
+        `${data.catalog.songs.length} XMusic songs`,
+        `${data.catalog.albums.length} albums`,
+        `${data.catalog.playlists.length} playlists`,
+        data.youtube ? `${data.youtube.tracks.length} trending YouTube tracks` : null,
+      ].filter(Boolean);
+      return result(
+        `Discovered ${counts.join(", ")}.${data.youtubeNote ? ` (${data.youtubeNote})` : ""}\n${JSON.stringify(data)}`,
+        data,
+      );
     },
   );
 
