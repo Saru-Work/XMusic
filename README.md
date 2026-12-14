@@ -63,6 +63,9 @@ all from ChatGPT.
 - Say *"make me a 2000s Tamil playlist"*: it saves the playlist to your
   library and can start it. It can also add, remove or move songs, rename or
   delete playlists, and like or unlike songs; your open tab updates right away
+- Say *"save this queue as a playlist"* or *"make a playlist of my most played
+  songs this month"*: it builds the playlist from your play queue or your
+  listening history
 - Pause, skip, shuffle, repeat and "what's playing?" from the chat
 - See and disconnect connected apps on the **Connected apps** page
 - `npm run remote` controls your open tab from the terminal
@@ -98,6 +101,7 @@ You need an XMusic account and a ChatGPT plan that allows custom apps
    - *"Play some 2000s Tamil melodies"*
    - *"Make me a workout playlist and play it on shuffle"*
    - *"Add this song to my road trip playlist"*, *"Skip"*, *"What's playing?"*
+   - *"Save what's in my queue as a playlist called Late night"*
    - *"What's in my queue?"*, *"Play Skyfall next"*, *"Remove the Weeknd songs from the queue"*
 
 ### What ChatGPT can do
@@ -106,7 +110,7 @@ Grouped by the permissions you approve on the connect page:
 
 | Permission | Lets ChatGPT | Tools |
 |---|---|---|
-| `music:read` | Search your library and YouTube, see what's playing and the queue, list your playlists and liked songs | `search_music`, `get_now_playing`, `get_queue`, `list_my_library` |
+| `music:read` | Search your library and YouTube, see what's playing and the queue, list your playlists and liked songs, and view your listening taste profile | `search_music`, `get_now_playing`, `get_queue`, `list_my_library`, `get_taste_profile` |
 | `player:control` | Play songs, albums, artists, playlists or liked songs; pause, skip, shuffle, repeat; reorder, remove, skip to or clear queued songs | `play`, `play_collection`, `control_playback`, `move_in_queue`, `remove_from_queue`, `skip_to_song`, `clear_queue` |
 | `library:write` | Create and edit your playlists and liked songs | `create_playlist`, `add_to_playlist`, `remove_from_playlist`, `move_in_playlist`, `get_playlist`, `update_playlist`, `delete_playlist`, `like_songs`, `unlike_songs` |
 

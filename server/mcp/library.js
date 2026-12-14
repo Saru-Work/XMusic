@@ -117,7 +117,15 @@ async function getSong(id) {
   return playable(song) ? toPlayerSong(song) : null;
 }
 
-const populateSongs = { path: "songs", populate: { path: "artist", select: "title isActive" } };
+/** Library songs by id, as a Map id -> player song; missing / unplayable ones are left out */
+async function getSongs(ids) {
+  const valid = [...new Set(ids.map(String))].filter((id) => mongoose.isValidObjectId(id));
+  if (!valid.length) return new Map();
+  const songs = await Song.find({ _id: { $in: valid } }).populate("artist", "title isActive");
+  return new Map(songs.filter(playable).map((song) => [String(song._id), toPlayerSong(song)]));
+}
+
+const populateSongs ={ path: "songs", populate: { path: "artist", select: "title isActive" } };
 
 /**
  * Songs of a playlist / album / artist / the listener's liked songs.
@@ -166,6 +174,7 @@ module.exports = {
   searchSongs,
   searchCollections,
   getSong,
+  getSongs,
   collectionSongs,
   listPlaylists,
 };
