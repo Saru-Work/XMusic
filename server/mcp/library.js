@@ -169,6 +169,7 @@ async function listPlaylists(userId) {
 module.exports = {
   YOUTUBE_PREFIX,
   playable,
+  activeArtistIds,
   toPlayerSong,
   youtubeToPlayerSong,
   searchSongs,
