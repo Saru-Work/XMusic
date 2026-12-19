@@ -3,7 +3,7 @@
 // it to that listener's open XMusic tab through the remote-control hub.
 
 const { z } = require("zod");
-const { validateCommand } = require("../realtime/commands");
+const { validateCommand, PLAYBACK_SPEEDS, MAX_SLEEP_MINUTES } = require("../realtime/commands");
 const { pickDevice, sendCommand, notifyLibraryChanged, RemoteError } = require("../realtime/hub");
 const { searchYouTube, getYouTubeVideo } = require("../youtube");
 const { resolveItems, youtubeIdOf } = require("./resolve");
@@ -54,7 +54,8 @@ function describeNowPlaying(now, { held = false } = {}) {
   const state = held ? "Ready to play" : now.isPlaying ? "Now playing" : "Paused on";
   const lines = [`${state} "${now.song.title}"${by} (song ${now.position} of ${now.queueLength}).`];
   if (now.upNext?.length) lines.push(`Up next: ${now.upNext.map((t) => `"${t}"`).join(", ")}.`);
-  lines.push(`Shuffle ${now.shuffle ? "on" : "off"}, repeat ${now.repeat}.`);
+  const autoplayPart = typeof now.autoplay === "boolean" ? `, autoplay ${now.autoplay ? "on" : "off"}` : "";
+  lines.push(`Shuffle ${now.shuffle ? "on" : "off"}, repeat ${now.repeat}${autoplayPart}.`);
   return lines.join(" ");
 }
 
@@ -167,6 +168,7 @@ const TOOL_SCOPES = {
   play: "player:control",
   play_collection: "player:control",
   control_playback: "player:control",
+  set_player_options: "player:control",
   move_in_queue: "player:control",
   remove_from_queue: "player:control",
   skip_to_song: "player:control",
@@ -356,6 +358,69 @@ function registerTools(server, { userId, scopes = Object.values(TOOL_SCOPES) }) 
         ...(answer.reason && { reason: answer.reason }),
         nowPlaying: answer.nowPlaying,
       });
+    },
+  );
+
+  register(
+    "set_player_options",
+    {
+      title: "Set player session options",
+      description:
+        "Change playback session settings in the listener's XMusic tab: toggle autoplay (song radio), " +
+        "set playback speed (0.5, 0.75, 1, 1.25, 1.5, or 2), set or cancel a sleep timer (\"off\", \"end\" for end of song, or minutes 1-480), " +
+        "or seek to a position (in seconds) in the current song. Pass one or more options.",
+      inputSchema: {
+        autoplay: z.boolean().nullish().describe("Turn autoplay (song radio when queue ends) on or off."),
+        speed: z
+          .number()
+          .refine((v) => PLAYBACK_SPEEDS.includes(v), `Must be one of ${PLAYBACK_SPEEDS.join(", ")}`)
+          .nullish()
+          .describe("Playback speed multiplier: 0.5, 0.75, 1, 1.25, 1.5, or 2."),
+        sleep_timer: z
+          .union([z.enum(["off", "end"]), z.number().int().min(1).max(MAX_SLEEP_MINUTES)])
+          .nullish()
+          .describe('"off" to cancel, "end" to pause after the current song, or a number of minutes (1-480).'),
+        seek_seconds: z.number().min(0).max(86400).nullish().describe("Jump to this position (in seconds) in the current song."),
+      },
+      annotations: playerChange,
+    },
+    async ({ autoplay, speed, sleep_timer, seek_seconds }) => {
+      const steps = [];
+      if (autoplay !== null && autoplay !== undefined) {
+        steps.push({ label: `autoplay ${autoplay ? "on" : "off"}`, command: { type: "control", action: "autoplay", value: autoplay } });
+      }
+      if (speed !== null && speed !== undefined) {
+        steps.push({ label: `speed ${speed}x`, command: { type: "control", action: "speed", value: speed } });
+      }
+      if (sleep_timer !== null && sleep_timer !== undefined) {
+        const label = sleep_timer === "off" ? "sleep timer off" : sleep_timer === "end" ? "sleep timer at end of song" : `sleep timer ${sleep_timer} min`;
+        steps.push({ label, command: { type: "control", action: "sleep", value: sleep_timer } });
+      }
+      if (seek_seconds !== null && seek_seconds !== undefined) {
+        steps.push({ label: `seek to ${Math.round(seek_seconds)}s`, command: { type: "control", action: "seek", value: seek_seconds } });
+      }
+      if (!steps.length) {
+        return failure("Specify at least one option: autoplay, speed, sleep_timer, or seek_seconds.");
+      }
+
+      const applied = [];
+      let lastAnswer = null;
+      for (const step of steps) {
+        const { answer, error } = await send(userId, step.command);
+        if (error) return error;
+        lastAnswer = answer;
+        if (!answer.ok) {
+          return result(
+            `${explainProblem(answer)} ${describeNowPlaying(answer.nowPlaying)}`,
+            { ok: false, reason: answer.reason, applied, nowPlaying: answer.nowPlaying },
+          );
+        }
+        applied.push(step.label);
+      }
+      return result(
+        `Updated player options: ${applied.join(", ")}. ${describeNowPlaying(lastAnswer.nowPlaying)}`,
+        { ok: true, applied, nowPlaying: lastAnswer.nowPlaying },
+      );
     },
   );
 
