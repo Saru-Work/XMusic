@@ -2,8 +2,23 @@
 // Returns the cleaned command, or throws an Error with `status = 400`.
 
 const PLAY_MODES = ["replace", "next", "append"];
-const CONTROL_ACTIONS = ["pause", "resume", "toggle", "next", "previous", "shuffle", "repeat"];
+const CONTROL_ACTIONS = [
+  "pause",
+  "resume",
+  "toggle",
+  "next",
+  "previous",
+  "shuffle",
+  "repeat",
+  "autoplay",
+  "speed",
+  "sleep",
+  "seek",
+];
 const REPEAT_MODES = ["off", "all", "one"];
+const PLAYBACK_SPEEDS = [0.5, 0.75, 1, 1.25, 1.5, 2];
+const MAX_SLEEP_MINUTES = 480;
+const MAX_SEEK_SECONDS = 86400;
 const MAX_SONGS = 100;
 // "list" reads the queue; the others change it. Songs are named by id (not
 // position) so a change made in the tab in the meantime can't hit the wrong one.
@@ -74,11 +89,28 @@ function validateCommand(body) {
     if (action === "repeat" && !REPEAT_MODES.includes(value)) {
       throw invalid(`repeat needs value ${REPEAT_MODES.join(", ")}`);
     }
+    if (action === "autoplay" && typeof value !== "boolean") {
+      throw invalid("autoplay needs value true or false");
+    }
+    if (action === "speed" && !PLAYBACK_SPEEDS.includes(value)) {
+      throw invalid(`speed needs value ${PLAYBACK_SPEEDS.join(", ")}`);
+    }
+    if (action === "sleep") {
+      const validKeyword = value === "off" || value === "end";
+      const validMinutes = Number.isInteger(value) && value >= 1 && value <= MAX_SLEEP_MINUTES;
+      if (!validKeyword && !validMinutes) {
+        throw invalid(`sleep needs "off", "end", or an integer number of minutes (1-${MAX_SLEEP_MINUTES})`);
+      }
+    }
+    if (action === "seek" && !(typeof value === "number" && Number.isFinite(value) && value >= 0 && value <= MAX_SEEK_SECONDS)) {
+      throw invalid(`seek needs a non-negative number of seconds (0-${MAX_SEEK_SECONDS})`);
+    }
+    const needsValue = ["shuffle", "repeat", "autoplay", "speed", "sleep", "seek"].includes(action);
     return {
       type: "control",
       from,
       action,
-      ...((action === "shuffle" || action === "repeat") && { value }),
+      ...(needsValue && { value }),
     };
   }
 
@@ -112,4 +144,4 @@ function validateCommand(body) {
   throw invalid('type must be "play", "control" or "queue"');
 }
 
-module.exports = { validateCommand };
+module.exports = { validateCommand, PLAYBACK_SPEEDS, MAX_SLEEP_MINUTES };
