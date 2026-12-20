@@ -3,7 +3,7 @@ import { useSelector } from "react-redux";
 import { Disc3, Plus } from "lucide-react";
 import Album from "../components/Album";
 import CreateAlbumForm from "../components/CreateAlbumForm";
-import LoginPrompt from "../components/LoginPrompt";
+import LoginPrompt from "../components/auth/LoginPrompt";
 import Modal from "../components/Modal";
 import {
   EmptyState,

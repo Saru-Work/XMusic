@@ -6,7 +6,7 @@ import type { PlaylistType } from "../types/playlist";
 import { useSelector } from "react-redux";
 import type { RootState } from "../store/store";
 import { api, errorMessage, useApi } from "@/lib/api";
-import LoginPrompt from "./LoginPrompt";
+import LoginPrompt from "./auth/LoginPrompt";
 import {
   EmptyState,
   ErrorState,

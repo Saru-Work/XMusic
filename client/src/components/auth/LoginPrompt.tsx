@@ -1,6 +1,6 @@
 import { LogIn } from "lucide-react";
 import { Link } from "react-router-dom";
-import { EmptyState, primaryButton } from "./States";
+import { EmptyState, primaryButton } from "../States";
 
 /** Shown on pages that need an account when nobody is logged in */
 const LoginPrompt = ({ message }: { message: string }) => (

@@ -2,11 +2,11 @@ import { useEffect, useState, type ComponentType, type ReactNode } from "react";
 import { useDispatch } from "react-redux";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { Check, CircleAlert, Eye, EyeOff, Lock, Mail, Music } from "lucide-react";
-import type { AppDispatch } from "../store/store";
-import { storeUser, type UserState } from "../reducers/userReducer";
+import type { AppDispatch } from "../../store/store";
+import { storeUser, type UserState } from "../../reducers/userReducer";
 import { api, errorMessage } from "@/lib/api";
 import { cn } from "@/lib/utils";
-import { Spinner } from "./States";
+import { Spinner } from "../States";
 import GoogleButton from "./GoogleButton";
 import AuthShowcase from "./AuthShowcase";
 
