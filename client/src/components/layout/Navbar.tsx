@@ -5,7 +5,7 @@ import BecomeMemberModal from "../forms/BecomeMemberModal";
 import CreateAlbumForm from "../forms/CreateAlbumForm";
 import { Link, useNavigate } from "react-router-dom";
 import Search from "./Search";
-import { ChevronDown, CircleUserRound, Keyboard, Music } from "lucide-react";
+import { ChevronDown, ChevronLeft, ChevronRight, CircleUserRound, Keyboard, Music } from "lucide-react";
 import Modal from "../forms/Modal";
 import KeyboardShortcutsModal from "./KeyboardShortcutsModal";
 import { removeUser, storeUser, type UserState } from "../../reducers/userReducer";
@@ -115,10 +115,32 @@ const Navbar = () => {
         open={shortcutsOpen}
         onClose={() => setShortcutsOpen(false)}
       />
-      <Link to="/" className="flex shrink-0 items-center gap-2">
-        <Music />
-        <span className="font-bold">XMusic</span>
-      </Link>
+      <div className="flex shrink-0 items-center gap-3">
+        <Link to="/" className="flex shrink-0 items-center gap-2">
+          <Music />
+          <span className="font-bold">XMusic</span>
+        </Link>
+        <div className="hidden items-center gap-1 md:flex" aria-label="History navigation">
+          <button
+            type="button"
+            onClick={() => navigate(-1)}
+            title="Go back"
+            aria-label="Go back"
+            className="cursor-pointer rounded-full bg-black/30 p-1.5 text-gray-300 transition-colors hover:bg-white/15 hover:text-white"
+          >
+            <ChevronLeft size={16} />
+          </button>
+          <button
+            type="button"
+            onClick={() => navigate(1)}
+            title="Go forward"
+            aria-label="Go forward"
+            className="cursor-pointer rounded-full bg-black/30 p-1.5 text-gray-300 transition-colors hover:bg-white/15 hover:text-white"
+          >
+            <ChevronRight size={16} />
+          </button>
+        </div>
+      </div>
       <Search />
       <nav aria-label="Account" className="flex shrink-0 items-center gap-2">
         <button

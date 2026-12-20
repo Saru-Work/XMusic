@@ -1,4 +1,4 @@
-import { useEffect, useState, type CSSProperties } from "react";
+import { useEffect, useRef, useState, type CSSProperties } from "react";
 import { Outlet, useLocation } from "react-router-dom";
 import Navbar from "../components/layout/Navbar";
 import { useDispatch, useSelector } from "react-redux";
@@ -57,7 +57,13 @@ const AppLayout = () => {
   const [layout, setLayout] = useState(storedLayout);
   // The "now playing" section; the Player renders the cover/video and queue into it
   const [panel, setPanel] = useState<HTMLElement | null>(null);
+  const mainRef = useRef<HTMLElement>(null);
   const { pathname } = useLocation();
+
+  // Reset main content scroll position when navigating to a new page
+  useEffect(() => {
+    if (mainRef.current) mainRef.current.scrollTop = 0;
+  }, [pathname]);
   // On the Now Playing page that section takes over the page area
   const playingPage = pathname === "/playing" && song !== null;
   const hasVideo = song?.source === "youtube";
@@ -144,6 +150,7 @@ const AppLayout = () => {
             onChange={(width) => setLayout((l) => ({ ...l, sidebar: width }))}
           />
           <main
+            ref={mainRef}
             className={cn(
               "min-h-0 min-w-0 flex-1 overflow-auto rounded-[4px] bg-[rgba(44,40,40,0.4)]",
               playingPage && "hidden",
