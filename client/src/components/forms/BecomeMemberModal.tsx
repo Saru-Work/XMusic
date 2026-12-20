@@ -1,23 +1,23 @@
 import { useState } from "react";
-import { Label } from "./ui/label";
+import { Label } from "../ui/label";
 import {
   Dialog,
   DialogContent,
   DialogDescription,
   DialogHeader,
   DialogTitle,
-} from "../components/ui/dialog";
-import { Field, FieldError, FieldGroup } from "./ui/field";
-import { Input } from "./ui/input";
+} from "../ui/dialog";
+import { Field, FieldError, FieldGroup } from "../ui/field";
+import { Input } from "../ui/input";
 import ImagePicker from "./ImagePicker";
 import * as z from "zod";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { Controller, useForm } from "react-hook-form";
 import { useDispatch } from "react-redux";
-import type { AppDispatch } from "../store/store";
-import { storeUser, type UserState } from "../reducers/userReducer";
+import type { AppDispatch } from "../../store/store";
+import { storeUser, type UserState } from "../../reducers/userReducer";
 import { api, errorMessage } from "@/lib/api";
-import { FormError, Spinner, primaryButton, secondaryButton } from "./States";
+import { FormError, Spinner, primaryButton, secondaryButton } from "../States";
 
 const formSchema = z.object({
   title: z.string().trim().min(1, "Artist name is required"),

@@ -1,7 +1,7 @@
 import { useEffect } from "react";
 import { useDispatch, useSelector } from "react-redux";
-import type { AppDispatch, RootState } from "../store/store";
-import { hideToast } from "../reducers/toastSlice";
+import type { AppDispatch, RootState } from "../../store/store";
+import { hideToast } from "../../reducers/toastSlice";
 
 /** Shows the latest confirmation message for a few seconds */
 const Toaster = () => {

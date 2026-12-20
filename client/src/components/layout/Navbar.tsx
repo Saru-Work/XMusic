@@ -1,14 +1,14 @@
 import { useDispatch, useSelector } from "react-redux";
-import type { AppDispatch, RootState } from "../store/store";
+import type { AppDispatch, RootState } from "../../store/store";
 import { useEffect, useRef, useState } from "react";
-import BecomeMemberModal from "./BecomeMemberModal";
-import CreateAlbumForm from "./CreateAlbumForm";
+import BecomeMemberModal from "../forms/BecomeMemberModal";
+import CreateAlbumForm from "../forms/CreateAlbumForm";
 import { Link, useNavigate } from "react-router-dom";
 import Search from "./Search";
 import { ChevronDown, CircleUserRound, Music } from "lucide-react";
-import Modal from "./Modal";
-import { removeUser, storeUser, type UserState } from "../reducers/userReducer";
-import { removeSong } from "../reducers/songSlice";
+import Modal from "../forms/Modal";
+import { removeUser, storeUser, type UserState } from "../../reducers/userReducer";
+import { removeSong } from "../../reducers/songSlice";
 import { api, errorMessage } from "@/lib/api";
 
 const menuItem =

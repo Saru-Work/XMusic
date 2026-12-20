@@ -1,6 +1,6 @@
 import { useEffect, useState, type CSSProperties } from "react";
 import { Outlet, useLocation } from "react-router-dom";
-import Navbar from "../components/Navbar";
+import Navbar from "../components/layout/Navbar";
 import { useDispatch, useSelector } from "react-redux";
 import type { RootState, AppDispatch } from "../store/store";
 import {
@@ -8,10 +8,10 @@ import {
   storeUser,
   type UserState,
 } from "../reducers/userReducer";
-import Sidebar from "../components/Sidebar";
+import Sidebar from "../components/layout/Sidebar";
 import Player from "../components/player/Player";
-import ResizeHandle from "../components/ResizeHandle";
-import Toaster from "../components/Toaster";
+import ResizeHandle from "../components/layout/ResizeHandle";
+import Toaster from "../components/layout/Toaster";
 import { setLikes } from "../reducers/likesSlice";
 import type { SongType } from "../types/song";
 import { api } from "@/lib/api";

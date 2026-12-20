@@ -6,7 +6,7 @@ import { showToast } from "../../reducers/toastSlice";
 import { api, errorMessage, LIBRARY_CHANGED, type LibraryChange } from "@/lib/api";
 import { isYouTubeResult } from "@/lib/youtube";
 import { plural } from "@/lib/format";
-import Modal from "../Modal";
+import Modal from "../forms/Modal";
 import { FormError, primaryButton, secondaryButton, textInput } from "../States";
 
 /** "Queue · 30 Nov" */

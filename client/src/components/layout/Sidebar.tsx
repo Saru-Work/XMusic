@@ -12,7 +12,7 @@ import {
 import type { LucideIcon } from "lucide-react";
 import { useSelector } from "react-redux";
 import { NavLink } from "react-router-dom";
-import type { RootState } from "../store/store";
+import type { RootState } from "../../store/store";
 
 interface NavItem {
   name: string;

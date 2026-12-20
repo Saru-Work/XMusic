@@ -1,5 +1,5 @@
 import { useId, useState, type FormEvent } from "react";
-import type { PlaylistType } from "../types/playlist";
+import type { PlaylistType } from "../../types/playlist";
 import { api, errorMessage } from "@/lib/api";
 import ImagePicker from "./ImagePicker";
 import {
@@ -8,7 +8,7 @@ import {
   primaryButton,
   secondaryButton,
   textInput,
-} from "./States";
+} from "../States";
 
 interface Props {
   playlist: PlaylistType;
