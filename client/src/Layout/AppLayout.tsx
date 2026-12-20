@@ -9,7 +9,7 @@ import {
   type UserState,
 } from "../reducers/userReducer";
 import Sidebar from "../components/Sidebar";
-import Player from "../components/Player";
+import Player from "../components/player/Player";
 import ResizeHandle from "../components/ResizeHandle";
 import Toaster from "../components/Toaster";
 import { setLikes } from "../reducers/likesSlice";

@@ -23,9 +23,9 @@ import {
   VolumeX,
   X,
 } from "lucide-react";
-import type { SongType } from "../types/song";
-import type { AlbumType } from "../types/album";
-import type { AppDispatch, RootState } from "../store/store";
+import type { SongType } from "../../types/song";
+import type { AlbumType } from "../../types/album";
+import type { AppDispatch, RootState } from "../../store/store";
 import {
   clearUpcoming,
   cycleRepeat,
@@ -37,19 +37,19 @@ import {
   removeSong,
   setPlaying,
   toggleShuffle,
-} from "../reducers/songSlice";
+} from "../../reducers/songSlice";
 import { api, useApi } from "@/lib/api";
 import { albumColor, artistOf, formatDuration, plural } from "@/lib/format";
 import { isYouTubeResult } from "@/lib/youtube";
 import { cn } from "@/lib/utils";
-import { Slider } from "./ui/slider";
-import CoverImage from "./CoverImage";
-import { iconButton } from "./States";
-import LikeButton from "./LikeButton";
+import { Slider } from "../ui/slider";
+import CoverImage from "../CoverImage";
+import { iconButton } from "../States";
+import LikeButton from "../LikeButton";
 import PlayerOptions from "./PlayerOptions";
 import { registerSessionControls, SPEEDS, type SleepTimer } from "@/lib/playback";
 import { trackEnd, trackJump, trackProgress } from "@/lib/listening";
-import { showToast } from "../reducers/toastSlice";
+import { showToast } from "../../reducers/toastSlice";
 import { useDragReorder } from "@/lib/useDragReorder";
 import SaveQueueButton from "./SaveQueueButton";
 

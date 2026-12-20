@@ -4,7 +4,7 @@ import type { SongType } from "../types/song";
 import { api, errorMessage } from "@/lib/api";
 import { formatDuration } from "@/lib/format";
 import { parseYouTubeId } from "@/lib/youtube";
-import YouTubeEngine from "./YouTubeEngine";
+import YouTubeEngine from "./player/YouTubeEngine";
 import {
   FormError,
   Spinner,
