@@ -5,8 +5,9 @@ import BecomeMemberModal from "../forms/BecomeMemberModal";
 import CreateAlbumForm from "../forms/CreateAlbumForm";
 import { Link, useNavigate } from "react-router-dom";
 import Search from "./Search";
-import { ChevronDown, CircleUserRound, Music } from "lucide-react";
+import { ChevronDown, CircleUserRound, Keyboard, Music } from "lucide-react";
 import Modal from "../forms/Modal";
+import KeyboardShortcutsModal from "./KeyboardShortcutsModal";
 import { removeUser, storeUser, type UserState } from "../../reducers/userReducer";
 import { removeSong } from "../../reducers/songSlice";
 import { api, errorMessage } from "@/lib/api";
@@ -21,8 +22,28 @@ const Navbar = () => {
   const [menuOpen, setMenuOpen] = useState(false);
   const [becomeArtistOpen, setBecomeArtistOpen] = useState(false);
   const [createAlbumOpen, setCreateAlbumOpen] = useState(false);
+  const [shortcutsOpen, setShortcutsOpen] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const menuRef = useRef<HTMLLIElement>(null);
+
+  // Open/close keyboard shortcuts cheat sheet with "?" outside text inputs
+  useEffect(() => {
+    function onKeyDown(e: KeyboardEvent) {
+      if (e.defaultPrevented || e.ctrlKey || e.metaKey || e.altKey) return;
+      if (e.key !== "?") return;
+      const target = e.target;
+      if (
+        target instanceof HTMLElement &&
+        (target.isContentEditable || ["INPUT", "TEXTAREA", "SELECT"].includes(target.tagName))
+      ) {
+        return;
+      }
+      e.preventDefault();
+      setShortcutsOpen((open) => !open);
+    }
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, []);
 
   // Close the profile menu on outside click or Escape
   useEffect(() => {
@@ -90,12 +111,25 @@ const Navbar = () => {
       >
         <p className="text-sm text-gray-300">{error}</p>
       </Modal>
+      <KeyboardShortcutsModal
+        open={shortcutsOpen}
+        onClose={() => setShortcutsOpen(false)}
+      />
       <Link to="/" className="flex shrink-0 items-center gap-2">
         <Music />
         <span className="font-bold">XMusic</span>
       </Link>
       <Search />
-      <nav aria-label="Account" className="shrink-0">
+      <nav aria-label="Account" className="flex shrink-0 items-center gap-2">
+        <button
+          type="button"
+          onClick={() => setShortcutsOpen(true)}
+          title="Keyboard shortcuts (?)"
+          aria-label="Keyboard shortcuts"
+          className="hidden cursor-pointer rounded-full p-2 text-gray-400 transition-colors hover:bg-white/10 hover:text-white sm:inline-flex"
+        >
+          <Keyboard size={18} />
+        </button>
         {/* Until the session check finishes we don't know which links to show */}
         <ul className={`flex items-center gap-2 ${initialized ? "" : "invisible"}`}>
           {user?.email ? (
