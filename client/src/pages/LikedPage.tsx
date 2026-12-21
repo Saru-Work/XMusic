@@ -2,7 +2,7 @@ import { Heart, Play } from "lucide-react";
 import { useDispatch, useSelector } from "react-redux";
 import { Link } from "react-router-dom";
 import Song from "../components/Song";
-import LoginPrompt from "../components/LoginPrompt";
+import LoginPrompt from "../components/auth/LoginPrompt";
 import {
   EmptyState,
   LoadingState,

@@ -19,3 +19,20 @@ export type SleepTimer =
   | { kind: "at"; time: number; minutes: number }
   /** Pause when the current song finishes */
   | { kind: "end" };
+
+export interface SessionControls {
+  setRate?: (rate: number) => void;
+  setSleep?: (sleep: SleepTimer) => void;
+  seek?: (seconds: number) => void;
+}
+
+/** Hooks registered by the mounted Player / Deck for remote session control */
+let sessionControls: SessionControls = {};
+
+export function registerSessionControls(controls: SessionControls) {
+  sessionControls = { ...sessionControls, ...controls };
+}
+
+export function getSessionControls(): SessionControls {
+  return sessionControls;
+}

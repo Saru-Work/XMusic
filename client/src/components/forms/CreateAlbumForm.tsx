@@ -1,7 +1,7 @@
 import { useId, useState, type FormEvent } from "react";
 import { useNavigate } from "react-router-dom";
 import { api, errorMessage } from "@/lib/api";
-import type { AlbumType } from "../types/album";
+import type { AlbumType } from "../../types/album";
 import ImagePicker from "./ImagePicker";
 import {
   FormError,
@@ -9,7 +9,7 @@ import {
   primaryButton,
   secondaryButton,
   textInput,
-} from "./States";
+} from "../States";
 
 interface Props {
   onClose: () => void;

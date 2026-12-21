@@ -3,8 +3,8 @@ import { useSelector } from "react-redux";
 import { CircleCheck, MicVocal } from "lucide-react";
 import type { RootState } from "../store/store";
 import type { SongType } from "../types/song";
-import UploadSong from "../components/UploadSong";
-import LoginPrompt from "../components/LoginPrompt";
+import UploadSong from "../components/forms/UploadSong";
+import LoginPrompt from "../components/auth/LoginPrompt";
 import { EmptyState, LoadingState, PageTitle } from "../components/States";
 
 /** Upload a single: a song that doesn't belong to an album */

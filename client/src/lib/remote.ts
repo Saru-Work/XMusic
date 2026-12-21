@@ -12,6 +12,7 @@ import {
   prevSong,
   removeFromQueue,
   setPlaying,
+  toggleAutoplay,
   toggleShuffle,
   type PlayerState,
   type RepeatMode,
@@ -21,7 +22,7 @@ import { removeUser } from "../reducers/userReducer";
 import { setLikes } from "../reducers/likesSlice";
 import type { SongType } from "../types/song";
 import { api, API_URL, ApiError, LIBRARY_CHANGED, type LibraryChange } from "./api";
-import { audioIsPlaying } from "./playback";
+import { audioIsPlaying, getSessionControls, SPEEDS, type SleepTimer } from "./playback";
 import { prepareYouTubePlayer, youtubeIsPlaying } from "./youtubePlayer";
 
 /**
@@ -40,8 +41,19 @@ type PlayCommand = {
 type ControlCommand = {
   type: "control";
   from: string;
-  action: "pause" | "resume" | "toggle" | "next" | "previous" | "shuffle" | "repeat";
-  value?: boolean | RepeatMode;
+  action:
+    | "pause"
+    | "resume"
+    | "toggle"
+    | "next"
+    | "previous"
+    | "shuffle"
+    | "repeat"
+    | "autoplay"
+    | "speed"
+    | "sleep"
+    | "seek";
+  value?: boolean | RepeatMode | number | "off" | "end";
 };
 type QueueCommand = {
   type: "queue";
@@ -97,6 +109,7 @@ export interface NowPlaying {
   upNext: string[];
   shuffle: boolean;
   repeat: RepeatMode;
+  autoplay: boolean;
 }
 
 /**
@@ -129,6 +142,7 @@ export function nowPlaying(state: PlayerState = player()): NowPlaying {
     upNext: queue.slice(index + 1, index + 6).map((s) => s.title),
     shuffle: state.shuffle,
     repeat: state.repeat,
+    autoplay: state.autoplay,
   };
 }
 
@@ -339,6 +353,61 @@ async function runControl(command: ControlCommand): Promise<Answer> {
     case "repeat":
       setRepeat(command.value as RepeatMode);
       return done();
+    case "autoplay": {
+      const on = command.value === true;
+      if (player().autoplay !== on) store.dispatch(toggleAutoplay());
+      store.dispatch(showToast(`${command.from}: autoplay ${on ? "on" : "off"}`));
+      return done();
+    }
+    case "speed": {
+      const rate = Number(command.value);
+      if (!SPEEDS.includes(rate)) {
+        return { ok: false, reason: "error", message: "Unsupported playback speed.", nowPlaying: nowPlaying() };
+      }
+      const controls = getSessionControls();
+      if (controls.setRate) {
+        controls.setRate(rate);
+      } else {
+        try {
+          localStorage.setItem("xmusic:rate", String(rate));
+        } catch {
+          // ignore
+        }
+      }
+      store.dispatch(showToast(`${command.from}: playback speed ${rate}×`));
+      return done();
+    }
+    case "sleep": {
+      const val = command.value;
+      if (!before.song && val !== "off") return nothing();
+      const controls = getSessionControls();
+      if (!controls.setSleep) return nothing();
+      let next: SleepTimer;
+      let label: string;
+      if (val === "off") {
+        next = { kind: "off" };
+        label = "sleep timer off";
+      } else if (val === "end") {
+        next = { kind: "end" };
+        label = "sleep timer set for end of song";
+      } else {
+        const minutes = Number(val);
+        next = { kind: "at", time: Date.now() + minutes * 60_000, minutes };
+        label = `sleep timer set for ${minutes} min`;
+      }
+      controls.setSleep(next);
+      store.dispatch(showToast(`${command.from}: ${label}`));
+      return done();
+    }
+    case "seek": {
+      if (!before.song) return nothing();
+      const controls = getSessionControls();
+      if (!controls.seek) return nothing();
+      const seconds = Math.max(0, Number(command.value) || 0);
+      controls.seek(seconds);
+      store.dispatch(showToast(`${command.from}: jumped to ${Math.floor(seconds / 60)}:${String(Math.floor(seconds % 60)).padStart(2, "0")}`));
+      return done();
+    }
   }
 }
 

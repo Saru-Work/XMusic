@@ -1,13 +1,13 @@
 import { useState, type FormEvent } from "react";
 import { useDispatch, useSelector } from "react-redux";
 import { useNavigate } from "react-router-dom";
-import type { AppDispatch, RootState } from "../store/store";
-import { showToast } from "../reducers/toastSlice";
+import type { AppDispatch, RootState } from "../../store/store";
+import { showToast } from "../../reducers/toastSlice";
 import { api, errorMessage, LIBRARY_CHANGED, type LibraryChange } from "@/lib/api";
 import { isYouTubeResult } from "@/lib/youtube";
 import { plural } from "@/lib/format";
-import Modal from "./Modal";
-import { FormError, primaryButton, secondaryButton, textInput } from "./States";
+import Modal from "../forms/Modal";
+import { FormError, primaryButton, secondaryButton, textInput } from "../States";
 
 /** "Queue · 30 Nov" */
 function defaultTitle() {

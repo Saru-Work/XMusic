@@ -1,14 +1,15 @@
 import { useDispatch, useSelector } from "react-redux";
-import type { AppDispatch, RootState } from "../store/store";
+import type { AppDispatch, RootState } from "../../store/store";
 import { useEffect, useRef, useState } from "react";
-import BecomeMemberModal from "./BecomeMemberModal";
-import CreateAlbumForm from "./CreateAlbumForm";
+import BecomeMemberModal from "../forms/BecomeMemberModal";
+import CreateAlbumForm from "../forms/CreateAlbumForm";
 import { Link, useNavigate } from "react-router-dom";
 import Search from "./Search";
-import { ChevronDown, CircleUserRound, Music } from "lucide-react";
-import Modal from "./Modal";
-import { removeUser, storeUser, type UserState } from "../reducers/userReducer";
-import { removeSong } from "../reducers/songSlice";
+import { ChevronDown, ChevronLeft, ChevronRight, CircleUserRound, Keyboard, Music } from "lucide-react";
+import Modal from "../forms/Modal";
+import KeyboardShortcutsModal from "./KeyboardShortcutsModal";
+import { removeUser, storeUser, type UserState } from "../../reducers/userReducer";
+import { removeSong } from "../../reducers/songSlice";
 import { api, errorMessage } from "@/lib/api";
 
 const menuItem =
@@ -21,8 +22,28 @@ const Navbar = () => {
   const [menuOpen, setMenuOpen] = useState(false);
   const [becomeArtistOpen, setBecomeArtistOpen] = useState(false);
   const [createAlbumOpen, setCreateAlbumOpen] = useState(false);
+  const [shortcutsOpen, setShortcutsOpen] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const menuRef = useRef<HTMLLIElement>(null);
+
+  // Open/close keyboard shortcuts cheat sheet with "?" outside text inputs
+  useEffect(() => {
+    function onKeyDown(e: KeyboardEvent) {
+      if (e.defaultPrevented || e.ctrlKey || e.metaKey || e.altKey) return;
+      if (e.key !== "?") return;
+      const target = e.target;
+      if (
+        target instanceof HTMLElement &&
+        (target.isContentEditable || ["INPUT", "TEXTAREA", "SELECT"].includes(target.tagName))
+      ) {
+        return;
+      }
+      e.preventDefault();
+      setShortcutsOpen((open) => !open);
+    }
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, []);
 
   // Close the profile menu on outside click or Escape
   useEffect(() => {
@@ -90,12 +111,47 @@ const Navbar = () => {
       >
         <p className="text-sm text-gray-300">{error}</p>
       </Modal>
-      <Link to="/" className="flex shrink-0 items-center gap-2">
-        <Music />
-        <span className="font-bold">XMusic</span>
-      </Link>
+      <KeyboardShortcutsModal
+        open={shortcutsOpen}
+        onClose={() => setShortcutsOpen(false)}
+      />
+      <div className="flex shrink-0 items-center gap-3">
+        <Link to="/" className="flex shrink-0 items-center gap-2">
+          <Music />
+          <span className="font-bold">XMusic</span>
+        </Link>
+        <div className="hidden items-center gap-1 md:flex" aria-label="History navigation">
+          <button
+            type="button"
+            onClick={() => navigate(-1)}
+            title="Go back"
+            aria-label="Go back"
+            className="cursor-pointer rounded-full bg-black/30 p-1.5 text-gray-300 transition-colors hover:bg-white/15 hover:text-white"
+          >
+            <ChevronLeft size={16} />
+          </button>
+          <button
+            type="button"
+            onClick={() => navigate(1)}
+            title="Go forward"
+            aria-label="Go forward"
+            className="cursor-pointer rounded-full bg-black/30 p-1.5 text-gray-300 transition-colors hover:bg-white/15 hover:text-white"
+          >
+            <ChevronRight size={16} />
+          </button>
+        </div>
+      </div>
       <Search />
-      <nav aria-label="Account" className="shrink-0">
+      <nav aria-label="Account" className="flex shrink-0 items-center gap-2">
+        <button
+          type="button"
+          onClick={() => setShortcutsOpen(true)}
+          title="Keyboard shortcuts (?)"
+          aria-label="Keyboard shortcuts"
+          className="hidden cursor-pointer rounded-full p-2 text-gray-400 transition-colors hover:bg-white/10 hover:text-white sm:inline-flex"
+        >
+          <Keyboard size={18} />
+        </button>
         {/* Until the session check finishes we don't know which links to show */}
         <ul className={`flex items-center gap-2 ${initialized ? "" : "invisible"}`}>
           {user?.email ? (

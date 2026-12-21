@@ -1,11 +1,11 @@
 import { useEffect, useRef, useState } from "react";
 import { useDispatch, useSelector } from "react-redux";
-import type { AppDispatch, RootState } from "../store/store";
-import { toggleAutoplay } from "../reducers/songSlice";
+import type { AppDispatch, RootState } from "../../store/store";
+import { toggleAutoplay } from "../../reducers/songSlice";
 import { Settings2 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { SPEEDS, type SleepTimer } from "@/lib/playback";
-import { iconButton } from "./States";
+import { iconButton } from "../States";
 
 const SLEEP_MINUTES = [15, 30, 45, 60];
 

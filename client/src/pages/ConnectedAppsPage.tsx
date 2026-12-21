@@ -4,7 +4,7 @@ import { Check, PlugZap } from "lucide-react";
 import type { RootState } from "../store/store";
 import { api, errorMessage, useApi } from "@/lib/api";
 import { EmptyState, ErrorState, LoadingState, PageTitle, Spinner, secondaryButton } from "../components/States";
-import LoginPrompt from "../components/LoginPrompt";
+import LoginPrompt from "../components/auth/LoginPrompt";
 
 interface Grant {
   id: string;

@@ -1,17 +1,17 @@
 import { useEffect, useId, useRef, useState, type FormEvent } from "react";
 import { MonitorPlay, MusicIcon } from "lucide-react";
-import type { SongType } from "../types/song";
+import type { SongType } from "../../types/song";
 import { api, errorMessage } from "@/lib/api";
 import { formatDuration } from "@/lib/format";
 import { parseYouTubeId } from "@/lib/youtube";
-import YouTubeEngine from "./YouTubeEngine";
+import YouTubeEngine from "../player/YouTubeEngine";
 import {
   FormError,
   Spinner,
   primaryButton,
   secondaryButton,
   textInput,
-} from "./States";
+} from "../States";
 
 interface Props {
   /** Endpoint an audio file is posted to, e.g. `/album/<id>/songs` */

@@ -111,7 +111,7 @@ Grouped by the permissions you approve on the connect page:
 | Permission | Lets ChatGPT | Tools |
 |---|---|---|
 | `music:read` | Search your library and YouTube, see what's playing and the queue, list your playlists and liked songs, view your listening taste profile, and get song radio or catalog discovery | `search_music`, `get_now_playing`, `get_queue`, `list_my_library`, `get_taste_profile`, `get_radio`, `discover_music` |
-| `player:control` | Play songs, albums, artists, playlists or liked songs; pause, skip, shuffle, repeat; reorder, remove, skip to or clear queued songs | `play`, `play_collection`, `control_playback`, `move_in_queue`, `remove_from_queue`, `skip_to_song`, `clear_queue` |
+| `player:control` | Play songs, albums, artists, playlists or liked songs; pause, skip, shuffle, repeat, speed, sleep timer, autoplay, seek; reorder, remove, skip to or clear queued songs | `play`, `play_collection`, `control_playback`, `set_player_options`, `move_in_queue`, `remove_from_queue`, `skip_to_song`, `clear_queue` |
 | `library:write` | Create and edit your playlists and liked songs | `create_playlist`, `add_to_playlist`, `remove_from_playlist`, `move_in_playlist`, `get_playlist`, `update_playlist`, `delete_playlist`, `like_songs`, `unlike_songs` |
 
 ChatGPT can only change your own playlists. Removing songs (from a playlist

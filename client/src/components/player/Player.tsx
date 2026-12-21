@@ -23,9 +23,9 @@ import {
   VolumeX,
   X,
 } from "lucide-react";
-import type { SongType } from "../types/song";
-import type { AlbumType } from "../types/album";
-import type { AppDispatch, RootState } from "../store/store";
+import type { SongType } from "../../types/song";
+import type { AlbumType } from "../../types/album";
+import type { AppDispatch, RootState } from "../../store/store";
 import {
   clearUpcoming,
   cycleRepeat,
@@ -37,19 +37,19 @@ import {
   removeSong,
   setPlaying,
   toggleShuffle,
-} from "../reducers/songSlice";
+} from "../../reducers/songSlice";
 import { api, useApi } from "@/lib/api";
 import { albumColor, artistOf, formatDuration, plural } from "@/lib/format";
 import { isYouTubeResult } from "@/lib/youtube";
 import { cn } from "@/lib/utils";
-import { Slider } from "./ui/slider";
-import CoverImage from "./CoverImage";
-import { iconButton } from "./States";
-import LikeButton from "./LikeButton";
+import { Slider } from "../ui/slider";
+import CoverImage from "../CoverImage";
+import { iconButton } from "../States";
+import LikeButton from "../LikeButton";
 import PlayerOptions from "./PlayerOptions";
-import { SPEEDS, type SleepTimer } from "@/lib/playback";
+import { registerSessionControls, SPEEDS, type SleepTimer } from "@/lib/playback";
 import { trackEnd, trackJump, trackProgress } from "@/lib/listening";
-import { showToast } from "../reducers/toastSlice";
+import { showToast } from "../../reducers/toastSlice";
 import { useDragReorder } from "@/lib/useDragReorder";
 import SaveQueueButton from "./SaveQueueButton";
 
@@ -134,6 +134,12 @@ const Player = ({ song, panel, page }: PlayerProps) => {
     );
     return () => window.clearTimeout(timer);
   }, [sleep, dispatch]);
+
+  // Expose speed & sleep timer setters to remote control (MCP / CLI)
+  useEffect(() => {
+    registerSessionControls({ setRate, setSleep });
+    return () => registerSessionControls({ setRate: undefined, setSleep: undefined });
+  }, []);
 
   // Not keyed by song: the audio element / YouTube player must survive track
   // changes so the next song can start in a background tab. Deck resets its
@@ -223,6 +229,13 @@ const Deck = ({
     engineRef.current?.seek(clamped);
     setTime(clamped);
   }
+
+  const seekRef = useRef(seek);
+  seekRef.current = seek;
+  useEffect(() => {
+    registerSessionControls({ seek: (seconds) => seekRef.current(seconds) });
+    return () => registerSessionControls({ seek: undefined });
+  }, []);
 
   function previous() {
     // Like most players: restart the track unless we are near its beginning

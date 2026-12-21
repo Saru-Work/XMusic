@@ -1,5 +1,5 @@
 import { useState } from "react";
-import type { SongType } from "../types/song";
+import type { SongType } from "../../types/song";
 import { Check, Plus, SearchIcon } from "lucide-react";
 import { api, errorMessage, useApi } from "@/lib/api";
 import { artistOf, formatDuration } from "@/lib/format";
@@ -11,7 +11,7 @@ import {
   Spinner,
   primaryButton,
   textInput,
-} from "./States";
+} from "../States";
 
 const AddSongsToPlaylistForm = ({
   playlistId,
