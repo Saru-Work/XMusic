@@ -39,7 +39,8 @@ import {
   toggleShuffle,
 } from "../../reducers/songSlice";
 import { api, useApi } from "@/lib/api";
-import { albumColor, artistOf, formatDuration, plural } from "@/lib/format";
+import { artistOf, formatDuration, plural } from "@/lib/format";
+import { useCoverGradient } from "@/lib/useCoverGradient";
 import { isYouTubeResult } from "@/lib/youtube";
 import { cn } from "@/lib/utils";
 import { Slider } from "../ui/slider";
@@ -400,9 +401,13 @@ const Deck = ({
         : "Repeat: this song";
   const progress = duration ? Math.min(100, (time / duration) * 100) : 0;
   const thumbnail = isYouTube
-    ? `https://i.ytimg.com/vi/${song.youtubeId}/default.jpg`
+    ? `https://i.ytimg.com/vi/${song.youtubeId}/hqdefault.jpg`
     : album?.photoUrl;
-  const color = albumColor(album, 0);
+  const { panelBackground, barBackground, borderColor } = useCoverGradient({
+    isYouTube,
+    youtubeId: song.youtubeId,
+    album,
+  });
 
   const artistLine = artist ? (
     <Link
@@ -418,9 +423,9 @@ const Deck = ({
   // Rendered into the layout's "now playing" section (see PlayerProps.panel)
   const panelContent = (
     <div
-      style={{ background: `linear-gradient(${color}, #000)` }}
+      style={{ background: panelBackground }}
       className={cn(
-        "flex min-h-full flex-col gap-4 p-2 text-white lg:p-6",
+        "flex min-h-full flex-col gap-4 p-2 text-white transition-[background] duration-500 lg:p-6",
         page && "p-5 lg:flex-row lg:gap-8 lg:p-8",
       )}
     >
@@ -650,7 +655,7 @@ const Deck = ({
     <aside
       aria-label="Player"
       title={page ? undefined : "Open Now Playing"}
-      style={{ background: `linear-gradient(90deg, ${color}, #181818 45%)` }}
+      style={{ background: barBackground, borderColor }}
       onClick={(e) => {
         // Anywhere on the bar that isn't a control opens the Now Playing page
         const control = (e.target as HTMLElement).closest(
@@ -659,7 +664,7 @@ const Deck = ({
         if (!control) openPage();
       }}
       className={cn(
-        "relative grid shrink-0 grid-cols-[minmax(0,1fr)_auto_auto] items-center gap-x-3 rounded-[4px] px-3 py-2 text-white",
+        "relative grid shrink-0 grid-cols-[minmax(0,1fr)_auto_auto] items-center gap-x-3 rounded-[4px] border border-white/10 px-3 py-2 text-white transition-[background,border-color] duration-500",
         "md:grid-cols-[minmax(0,1fr)_minmax(0,1.6fr)_minmax(0,1fr)] md:gap-x-6 md:px-4",
         !page && "cursor-pointer",
       )}

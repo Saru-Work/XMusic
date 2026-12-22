@@ -7,6 +7,7 @@ const {
   getYouTubePlaylist,
 } = require("../youtube");
 const { officialResults } = require("../youtubeOfficial");
+const { getYouTubeColors } = require("../media");
 
 const youtube_router = express.Router();
 
@@ -40,6 +41,20 @@ youtube_router.get("/video/:id", async (req, res) => {
   }
   try {
     return res.json({ results: [await getYouTubeVideo(videoId)] });
+  } catch (err) {
+    return sendError(res, err);
+  }
+});
+
+// GET /youtube/colors/:id  -> { primary, secondary, dark } (cached thumbnail palette)
+youtube_router.get("/colors/:id", async (req, res) => {
+  const videoId = parseYouTubeId(req.params.id);
+  if (!videoId) {
+    return res.status(400).json({ message: "Invalid YouTube video id." });
+  }
+  try {
+    res.set("Cache-Control", "public, max-age=86400");
+    return res.json(await getYouTubeColors(videoId));
   } catch (err) {
     return sendError(res, err);
   }
