@@ -42,8 +42,9 @@ function pickPaletteFromSwatches(palette) {
     hex(palette.Vibrant) ||
     hex(palette.DarkVibrant) ||
     hex(palette.Muted) ||
-    hex(palette.LightVibrant) ||
-    DEFAULT_PALETTE.primary;
+    hex(palette.LightVibrant);
+
+  if (!primary) return { ...DEFAULT_PALETTE };
 
   const secondary =
     hex(palette.DarkVibrant) ||
